@@ -11,8 +11,8 @@ Python 3.12, FastAPI, PostgreSQL. Design: [HLD](docs/HLD.md), [LLD](docs/LLD.md)
 
 ```mermaid
 flowchart LR
-    V[Corvana API] -->|pull| S[Ingest and merge service]
-    U[Export files] -->|push| S
+    T[Daily cron] -->|start| S[Ingest and merge service]
+    V[Corvana API] -->|pages, over HTTP| S
     S <--> D[(PostgreSQL)]
     S --> W[Care-manager worklist app]
     S --> G[Agents: lookups]
@@ -50,6 +50,18 @@ Tests, against a real Postgres:
 docker compose up -d db && uv sync && uv run pytest
 ```
 
+## How data arrives
+
+A cron job calls `POST /v1/ingest/runs` every day at 10:00 UTC, early enough for the 08:30 call list in
+New York. The service then fetches every page from the tenant's vendor API: paced, retried, and resumed
+if it fails. Each tenant has its own vendor address and token (`VENDOR_SOURCES`).
+
+The vendor's documented address does not exist, so on the live deployment a small private server
+([deploy/vendor](deploy/vendor)) serves the provided export over HTTP, with a token and the documented
+rate limit. The cron job is in [deploy/cron](deploy/cron).
+
+`POST /v1/ingest/pages` is a fallback for loading a file by hand, and uses the same code.
+
 ## Endpoints
 
 `/docs` has every field and error code (also as [docs/openapi.json](docs/openapi.json)). All data
@@ -57,8 +69,8 @@ routes need `Authorization: Bearer <key>`.
 
 | | |
 |---|---|
-| `POST /v1/ingest/pages` | Push one export page |
 | `POST /v1/ingest/runs`, `GET /v1/ingest/runs/{run_id}` | Pull a full export in the background; progress |
+| `POST /v1/ingest/pages` | Fallback: load one page by hand |
 | `POST /v1/ingest/claims` | Store claims as evidence |
 | `POST /v1/members/lookup` | Find a member by vendor ID, sent in the body |
 | `GET /v1/members/{golden_id}`, `.../history` | One member with lineage; merges and decisions |
@@ -157,7 +169,7 @@ from a fixed list of fields and use route templates, not URLs. Errors name field
 
 ## Cut, and known limits
 
-- **No real vendor pull.** The documented address does not exist, so the pull is tested against fakes and the mock.
+- **The vendor is a stand-in.** The pull runs over real HTTP, but against our own server, because the documented address does not exist.
 - **An unsure pair stays two people until someone answers.** If one is revoked or deceased, the other is kept off worklists too (`possible_match_opted_out`).
 - **Bad records hold their member** until someone dismisses or replays them, even if a good export follows.
 - **A record skipped because the export shifted backwards** is caught only by the next export.

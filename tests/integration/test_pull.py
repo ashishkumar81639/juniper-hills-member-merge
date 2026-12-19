@@ -1,6 +1,8 @@
 """The live pull against a fake Corvana (respx intercepts the HTTP calls)."""
 
 import asyncio
+import json
+import threading
 import time
 
 import httpx
@@ -13,8 +15,9 @@ from sqlalchemy import text
 from app import mock_corvana
 from app.config import get_settings
 from app.ingest import pull
-from app.ingest.sources import HttpPageSource, next_page_number
+from app.ingest.sources import HttpPageSource, SourceError, next_page_number
 from app.mock_corvana import MEMBERS
+from deploy.vendor.server import make_server
 from tests.factory import DAY2, page, raw
 from tests.integration.test_members import lookup
 
@@ -147,3 +150,31 @@ async def test_pull_from_the_mock_over_real_http_rules(clean):
 def test_mock_people_are_synthetic():
     assert all(m["mbr_id"].startswith("MOCK-") and m["phone"].startswith("555-030-") for m in MEMBERS)
     assert get_settings().mock_corvana is False  # off unless asked for
+
+
+async def test_tenant_without_a_vendor_cannot_pull_someone_elses_export(other_tenant):
+    response = await other_tenant.post("/v1/ingest/runs")
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "source_not_configured")
+
+
+async def test_pull_from_the_vendor_stand_in(tmp_path):
+    """The small server that hands out export files: needs the token, limits the rate, pages right."""
+    for n, member in enumerate(people("A", "B", "C", "D", "E"), start=1):
+        (tmp_path / f"members_page_{n}.json").write_text(json.dumps(page(member, page=n, total=5)))
+    server = make_server(0, tmp_path, "right", host="127.0.0.1")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    try:
+        async with httpx.AsyncClient() as client:
+            with pytest.raises(SourceError, match="source_http_401"):
+                await HttpPageSource(client, base, "wrong", rps=100, retry_base=0).fetch(1)
+            source = HttpPageSource(client, base, "right", rps=100, retry_base=0)  # too fast: gets 429s
+            number, seen = 1, 0
+            while number:
+                export = await source.fetch(number)
+                seen += len(export.data)
+                number = next_page_number(export)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen == 5

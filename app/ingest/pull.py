@@ -24,7 +24,7 @@ _tasks: set[asyncio.Task] = set()  # asyncio forgets tasks nobody holds on to
 
 
 async def start_pull(session: AsyncSession, tenant_id: str) -> IngestRun:
-    if not get_settings().may_pull(tenant_id):
+    if tenant_id not in get_settings().vendor_sources:
         raise ApiError(503, "source_not_configured", "No vendor API is configured for this tenant")
     await lock_tenant(session, tenant_id)
     now = datetime.now(UTC)
@@ -62,10 +62,11 @@ async def stop_pulls() -> None:
 
 async def run_pull(tenant_id: str, run_id: UUID) -> None:
     s = get_settings()
+    vendor = s.vendor_sources[tenant_id]
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             source = HttpPageSource(
-                client, s.corvana_base_url, s.corvana_token, s.rate_limit_rps, s.retry_base_seconds
+                client, vendor.base_url, vendor.token, s.rate_limit_rps, s.retry_base_seconds
             )
             await _read_export(source, tenant_id, run_id, start=await _first_missing_page(run_id))
             if await _finish(tenant_id, run_id, last_try=False):

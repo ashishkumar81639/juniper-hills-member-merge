@@ -7,4 +7,3 @@ data:
   RATE_LIMIT_RPS: "2.5"
   BLOCK_CAP: "50"
   DB_POOL_SIZE: "5"
-  CORVANA_BASE_URL: https://corvana.example/v1

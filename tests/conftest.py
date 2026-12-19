@@ -8,8 +8,7 @@ os.environ |= {
     "DATABASE_URL": TEST_DB,
     "GOLDEN_ID_NAMESPACE": "test-namespace",
     "MOCK_CORVANA": "0",
-    "CORVANA_BASE_URL": "https://corvana.test/v1",
-    "CORVANA_TOKEN": "test-token",
+    "VENDOR_SOURCES": '{"tenant-a": {"base_url": "https://corvana.test/v1", "token": "test-token"}}',
     "RATE_LIMIT_RPS": "1000",
     "RETRY_BASE_SECONDS": "0",
 }

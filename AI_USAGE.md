@@ -30,6 +30,8 @@ checking the result against the provided export.
   an export is being read.
 - **Set the scope.** I made a live API pull a requirement alongside file loading, and kept the
   Kubernetes manifests in when they had been left out.
+- **Rejected hand-loading as the main route.** Claude had made pushing pages by hand the way data came in.
+  Real exports should arrive on their own, so a daily job now starts the pull and the service fetches the pages.
 - **Chose the tooling.** I switched the project from pip to uv.
 
 Claude proposed many of the detailed rules and wrote the code. I am responsible for the result and will
