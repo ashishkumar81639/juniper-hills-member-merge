@@ -1,0 +1,38 @@
+[project]
+name = "juniper-hills-member-merge"
+version = "0.1.0"
+description = "Idempotent ingest-and-merge service for member exports"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pyyaml>=6.0.5",
+    "respx>=0.23.1",
+    "ruff>=0.17.8",
+]

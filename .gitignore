@@ -1,0 +1,30 @@
+# Private prep notes and provided data: never publish
+prep-docs/
+data/
+innovaccer-data/
+members_page_*.json
+recent_claims.json
+metadata.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+k8s/secret.yaml
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store

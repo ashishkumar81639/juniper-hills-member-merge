@@ -1,0 +1,23 @@
+# Local development only.
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: members }
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d members"]
+      interval: 2s
+      retries: 30
+
+  app:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/members
+      GOLDEN_ID_NAMESPACE: local-dev-namespace
+      # Local keys are "local-demo-key" and "local-mock-key" (hashed below). Never deploy them.
+      BOOTSTRAP_TENANTS: >-
+        {"juniper-hills": "3a144c6d8b88728d4ac74c90e77c87f526b4c4df5c5cfbc51595b90070d4975b",
+         "demo-mock": "b1d679bdd250c02aefd3d7b76f0c9c2e2dd607ab7275cb9edf496432de23c110"}
+      MOCK_CORVANA: "1"
+    ports: ["127.0.0.1:8000:8000"]
