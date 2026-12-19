@@ -1,16 +1,18 @@
 """API key -> tenant. This is the only place a tenant is ever chosen."""
 
-import base64
-import binascii
 import hashlib
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Tenant
+
+bearer = HTTPBearer(auto_error=False, description="Your tenant's API key. The key decides the tenant.")
+basic = HTTPBasic(auto_error=False, description="Any username; the password is the API key.")
 
 
 def hash_key(key: str) -> str:
@@ -28,21 +30,18 @@ async def _tenant_for_key(request: Request, session: AsyncSession, key: str | No
     return tenant_id
 
 
-def _credentials(request: Request, scheme: str) -> str | None:
-    given, _, value = request.headers.get("authorization", "").partition(" ")
-    return value.strip() if given.lower() == scheme else None
+async def current_tenant(
+    request: Request,
+    given: HTTPAuthorizationCredentials | None = Depends(bearer),
+    session: AsyncSession = Depends(get_session),
+) -> str:
+    return await _tenant_for_key(request, session, given and given.credentials, "Bearer")
 
 
-async def current_tenant(request: Request, session: AsyncSession = Depends(get_session)) -> str:
-    return await _tenant_for_key(request, session, _credentials(request, "bearer"), "Bearer")
-
-
-async def admin_tenant(request: Request, session: AsyncSession = Depends(get_session)) -> str:
-    """Browser login prompt for /admin: the password is the API key, the username is ignored."""
-    key = None
-    try:
-        decoded = base64.b64decode(_credentials(request, "basic") or "", validate=True).decode()
-        key = decoded.partition(":")[2]
-    except (binascii.Error, UnicodeDecodeError):
-        pass
-    return await _tenant_for_key(request, session, key, 'Basic realm="admin"')
+async def admin_tenant(
+    request: Request,
+    given: HTTPBasicCredentials | None = Depends(basic),
+    session: AsyncSession = Depends(get_session),
+) -> str:
+    """For /admin, so that a browser can show its own login prompt."""
+    return await _tenant_for_key(request, session, given and given.password, 'Basic realm="admin"')

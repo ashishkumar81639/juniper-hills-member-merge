@@ -1,0 +1,2539 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Juniper Hills Member Merge",
+    "description": "\nTurns member exports into one trusted record per person, and a call list per care manager.\n\n* **API key:** send `Authorization: Bearer <key>`. The key decides the tenant; nothing else can.\n* **Replays are safe:** send any page again, in any order. Nothing is counted twice.\n* **Member IDs never go in URLs,** because URLs end up in logs. Look people up with\n  `POST /v1/members/lookup`; the `golden_id` you get back is opaque and safe to use in a path.\n\nAll examples are invented.\n",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Is the process alive?",
+        "description": "The process is alive. Doesn't touch the database, so a DB outage won't restart the app.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Can it serve requests?",
+        "description": "The service can do its job: the database answers.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "not_ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ingest/pages": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Push one export page",
+        "description": "Send a vendor page exactly as exported. Repeating a page, or sending pages in any order,\ngives the same result. A bad record is quarantined; the rest of its page is still used.",
+        "operationId": "ingest_page_v1_ingest_pages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ingest/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Progress of one export",
+        "description": "How much of the export arrived, and whether it stayed consistent.",
+        "operationId": "get_run_v1_ingest_runs__run_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/members/lookup": {
+      "post": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Find a member by the vendor's ID",
+        "description": "A POST, so that the member's ID stays out of URLs. Any source record of a merged person\nfinds the same member.",
+        "operationId": "lookup_v1_members_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/members/{golden_id}": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Get one member",
+        "description": "An ID from before a merge still works and returns the merged member.",
+        "operationId": "get_member_v1_members__golden_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "golden_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Golden Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/members/{golden_id}/history": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Merges, splits and human decisions",
+        "description": "Newest first, at most 100 events.",
+        "operationId": "get_history_v1_members__golden_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "golden_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Golden Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/members": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "List members",
+        "description": "Includes people who must not be called: check contactable and exclusion_reasons.",
+        "operationId": "list_members_v1_members_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "care_manager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact name.",
+              "examples": [
+                "Tester A."
+              ],
+              "title": "Care Manager"
+            },
+            "description": "Exact name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor from the previous page.",
+              "title": "Cursor"
+            },
+            "description": "next_cursor from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/care-managers/{care_manager}/worklist": {
+      "get": {
+        "tags": [
+          "Members",
+          "Worklist"
+        ],
+        "summary": "Who to call next",
+        "description": "Only people who may be called, in this order: wrong numbers last, then higher risk, more\nopen gaps, longest time since contact (never contacted first).",
+        "operationId": "worklist_v1_care_managers__care_manager__worklist_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "care_manager",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Care Manager"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor from the previous page.",
+              "title": "Cursor"
+            },
+            "description": "next_cursor from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worklist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/review-items": {
+      "get": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Questions waiting for a person",
+        "description": "Pairs that look alike but not enough to merge, and IDs that seem to have changed person.",
+        "operationId": "list_review_items_v1_review_items_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "merged",
+                "rejected",
+                "accepted"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/review-items/{item_id}/decision": {
+      "post": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Answer a review item",
+        "description": "The answer is remembered: later exports don't ask about the same pair again. Undo a match\nanswer with /v1/overrides/match.",
+        "operationId": "decide_v1_review_items__item_id__decision_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed or invalid_decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/overrides/match": {
+      "post": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Undo a wrong merge, or force a missed one",
+        "description": "Always beats the matching rules. For the same two records, the latest call wins.",
+        "operationId": "correct_match_v1_overrides_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/quarantine": {
+      "get": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Records we could not trust",
+        "description": "Oldest first. While a record is open, its member (if known) is on hold and not called:\nthe bad record might have said \"revoked\".",
+        "operationId": "list_quarantine_v1_quarantine_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "replayed",
+                "dismissed"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuarantineList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/quarantine/{quarantine_id}/dismiss": {
+      "post": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Ignore a bad record and release the hold",
+        "description": "Check the record for a withdrawn consent first.",
+        "operationId": "dismiss_v1_quarantine__quarantine_id__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quarantine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Quarantine Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/quarantine/replay": {
+      "post": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Try bad records again",
+        "description": "For after an adapter fix. Handles up to 500 open records per call, as if they had just\narrived.",
+        "operationId": "replay_v1_quarantine_replay_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/status": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Counts for your tenant",
+        "description": "Records, members, exclusions, open questions and the latest run. No member data.",
+        "operationId": "status_admin_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Status Admin Status Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/admin": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The same counts as a web page",
+        "description": "Open it in a browser: any username, and the API key as the password.",
+        "operationId": "admin_page_admin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBasic": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActionResult": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "examples": [
+              "review_merged"
+            ]
+          },
+          "golden_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Golden Ids",
+            "description": "Where the records involved are now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "golden_ids"
+        ],
+        "title": "ActionResult"
+      },
+      "Decision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "reject",
+              "accept"
+            ],
+            "title": "Decision",
+            "description": "match: merge or reject. identity_change: accept (use the new data) or reject (keep the hold)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "Decision"
+      },
+      "ErrorBody": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable code to program against.",
+            "examples": [
+              "not_found"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "For people. Never contains the values you sent."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "Quote this when asking for help."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "validation_failed only: names of the bad fields."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ExportPage": {
+        "properties": {
+          "snapshot_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Snapshot Date",
+            "description": "Export date. Not in the future.",
+            "examples": [
+              "2026-03-01"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "total_pages": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Total Pages"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "description": "An unknown version is quarantined, not guessed.",
+            "default": "v1"
+          },
+          "data": {
+            "items": {},
+            "type": "array",
+            "title": "Data",
+            "description": "Vendor records, unchanged.",
+            "examples": [
+              [
+                {
+                  "birth_year": 1950,
+                  "care_manager": "Tester A.",
+                  "enrollment_status": "active",
+                  "first_name": "Robert",
+                  "last_contact_at": "2026-02-10T10:00:00Z",
+                  "last_contact_outcome": "no_answer",
+                  "last_name": "Quillfeather",
+                  "mbr_id": "T-1",
+                  "open_gaps": [
+                    "CBP"
+                  ],
+                  "outreach_consent": "granted",
+                  "phone": "555-010-2000",
+                  "preferred_language": "en",
+                  "risk_level": "High",
+                  "sex": "M"
+                }
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_date",
+          "page",
+          "total_pages",
+          "data"
+        ],
+        "title": "ExportPage",
+        "description": "The vendor's page envelope. Records stay untyped here: one bad record must not\nreject the other 49."
+      },
+      "History": {
+        "properties": {
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "golden_id",
+          "events"
+        ],
+        "title": "History"
+      },
+      "HistoryEvent": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "examples": [
+              "merge"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "description": "Opaque IDs and codes only."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "details"
+        ],
+        "title": "HistoryEvent"
+      },
+      "LookupRequest": {
+        "properties": {
+          "source_record_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source Record Id",
+            "description": "The vendor's mbr_id.",
+            "examples": [
+              "T-1"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_record_id"
+        ],
+        "title": "LookupRequest"
+      },
+      "MatchCorrection": {
+        "properties": {
+          "source_record_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Source Record Ids"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "force_merge",
+              "never_merge"
+            ],
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_record_ids",
+          "decision"
+        ],
+        "title": "MatchCorrection",
+        "example": {
+          "decision": "never_merge",
+          "source_record_ids": [
+            "T-1",
+            "T-2"
+          ]
+        }
+      },
+      "Member": {
+        "properties": {
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id",
+            "description": "Our ID. Opaque, so it is safe in URLs."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name",
+            "examples": [
+              "Robert"
+            ]
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name",
+            "examples": [
+              "Quillfeather"
+            ]
+          },
+          "birth_year": {
+            "type": "integer",
+            "title": "Birth Year",
+            "examples": [
+              1950
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "examples": [
+              "555-010-2000"
+            ]
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language",
+            "examples": [
+              "en"
+            ]
+          },
+          "care_manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Manager",
+            "examples": [
+              "Tester A."
+            ]
+          },
+          "risk_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Level",
+            "description": "Very High, High, Moderate, Low, or null when unknown."
+          },
+          "open_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open Gaps",
+            "description": "Open quality measures.",
+            "examples": [
+              [
+                "CBP",
+                "EED"
+              ]
+            ]
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact At",
+            "description": "UTC. null: never contacted."
+          },
+          "last_contact_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Outcome",
+            "examples": [
+              "no_answer"
+            ]
+          },
+          "outreach_consent": {
+            "type": "string",
+            "title": "Outreach Consent",
+            "description": "revoked: do not contact. unknown: not asked yet, which is not an opt-out."
+          },
+          "enrollment_status": {
+            "type": "string",
+            "title": "Enrollment Status",
+            "description": "active, pending or deceased."
+          },
+          "contactable": {
+            "type": "boolean",
+            "title": "Contactable",
+            "description": "false: this person must not be called."
+          },
+          "exclusion_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclusion Reasons",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "examples": [
+              []
+            ]
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Worth knowing, not blocking: ask_consent, verify_phone, consent_conflict, care_manager_conflict, absent_from_latest_export, gaps_unknown and data-quality notes.",
+            "examples": [
+              [
+                "ask_consent"
+              ]
+            ]
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count",
+            "description": "How many source records were merged."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "Newest export that contained this person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "golden_id",
+          "first_name",
+          "last_name",
+          "birth_year",
+          "sex",
+          "phone",
+          "preferred_language",
+          "care_manager",
+          "risk_level",
+          "open_gaps",
+          "last_contact_at",
+          "last_contact_outcome",
+          "outreach_consent",
+          "enrollment_status",
+          "contactable",
+          "exclusion_reasons",
+          "flags",
+          "source_count",
+          "as_of"
+        ],
+        "title": "Member",
+        "description": "One real person, merged from one or more source records."
+      },
+      "MemberDetail": {
+        "properties": {
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id",
+            "description": "Our ID. Opaque, so it is safe in URLs."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name",
+            "examples": [
+              "Robert"
+            ]
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name",
+            "examples": [
+              "Quillfeather"
+            ]
+          },
+          "birth_year": {
+            "type": "integer",
+            "title": "Birth Year",
+            "examples": [
+              1950
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "examples": [
+              "555-010-2000"
+            ]
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language",
+            "examples": [
+              "en"
+            ]
+          },
+          "care_manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Manager",
+            "examples": [
+              "Tester A."
+            ]
+          },
+          "risk_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Level",
+            "description": "Very High, High, Moderate, Low, or null when unknown."
+          },
+          "open_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open Gaps",
+            "description": "Open quality measures.",
+            "examples": [
+              [
+                "CBP",
+                "EED"
+              ]
+            ]
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact At",
+            "description": "UTC. null: never contacted."
+          },
+          "last_contact_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Outcome",
+            "examples": [
+              "no_answer"
+            ]
+          },
+          "outreach_consent": {
+            "type": "string",
+            "title": "Outreach Consent",
+            "description": "revoked: do not contact. unknown: not asked yet, which is not an opt-out."
+          },
+          "enrollment_status": {
+            "type": "string",
+            "title": "Enrollment Status",
+            "description": "active, pending or deceased."
+          },
+          "contactable": {
+            "type": "boolean",
+            "title": "Contactable",
+            "description": "false: this person must not be called."
+          },
+          "exclusion_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclusion Reasons",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "examples": [
+              []
+            ]
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Worth knowing, not blocking: ask_consent, verify_phone, consent_conflict, care_manager_conflict, absent_from_latest_export, gaps_unknown and data-quality notes.",
+            "examples": [
+              [
+                "ask_consent"
+              ]
+            ]
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count",
+            "description": "How many source records were merged."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "Newest export that contained this person."
+          },
+          "source_records": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Records",
+            "examples": [
+              [
+                "corvana:T-1",
+                "corvana:T-2"
+              ]
+            ]
+          },
+          "lineage": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Lineage",
+            "description": "For each value: the source record it came from and the rule that chose it.",
+            "examples": [
+              {
+                "first_name": {
+                  "record": "corvana:T-1",
+                  "rule": "newest"
+                }
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "golden_id",
+          "first_name",
+          "last_name",
+          "birth_year",
+          "sex",
+          "phone",
+          "preferred_language",
+          "care_manager",
+          "risk_level",
+          "open_gaps",
+          "last_contact_at",
+          "last_contact_outcome",
+          "outreach_consent",
+          "enrollment_status",
+          "contactable",
+          "exclusion_reasons",
+          "flags",
+          "source_count",
+          "as_of",
+          "source_records",
+          "lineage"
+        ],
+        "title": "MemberDetail"
+      },
+      "MemberList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as ?cursor= to get the next page. null: this is the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MemberList"
+      },
+      "PageResult": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "run_status": {
+            "type": "string",
+            "title": "Run Status",
+            "description": "running until every page of the export has arrived."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "records": {
+            "$ref": "#/components/schemas/RecordCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "run_status",
+          "page",
+          "records"
+        ],
+        "title": "PageResult"
+      },
+      "QuarantineList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuarantinedRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "QuarantineList"
+      },
+      "QuarantinedRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "examples": [
+              "invalid:outreach_consent"
+            ]
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "snapshot_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Snapshot Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "record": {
+            "title": "Record",
+            "description": "The record as received."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reason",
+          "schema_version",
+          "snapshot_date",
+          "status",
+          "record"
+        ],
+        "title": "QuarantinedRecord"
+      },
+      "RecordCounts": {
+        "properties": {
+          "seen": {
+            "type": "integer",
+            "title": "Seen",
+            "description": "Records on this page."
+          },
+          "new": {
+            "type": "integer",
+            "title": "New",
+            "description": "Contents stored for the first time. 0 when a page is replayed."
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged",
+            "description": "Contents we already had."
+          },
+          "quarantined": {
+            "type": "integer",
+            "title": "Quarantined",
+            "description": "Records set aside because they can't be trusted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "seen",
+          "new",
+          "unchanged",
+          "quarantined"
+        ],
+        "title": "RecordCounts"
+      },
+      "ReplayResult": {
+        "properties": {
+          "tried": {
+            "type": "integer",
+            "title": "Tried"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "still_quarantined": {
+            "type": "integer",
+            "title": "Still Quarantined"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tried",
+          "accepted",
+          "still_quarantined"
+        ],
+        "title": "ReplayResult"
+      },
+      "ReviewItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "match",
+              "identity_change"
+            ],
+            "title": "Kind",
+            "description": "match: are these two records one person? identity_change: does this ID now describe someone else?"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "examples": [
+              [
+                "phone_differs"
+              ]
+            ]
+          },
+          "a": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "A",
+            "description": "First record (or the record before the change)."
+          },
+          "b": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "B",
+            "description": "Second record (or the record after the change)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "reasons",
+          "a",
+          "b"
+        ],
+        "title": "ReviewItem"
+      },
+      "ReviewList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as ?cursor= to get the next page. null: this is the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ReviewList"
+      },
+      "Run": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "push",
+              "pull"
+            ],
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "complete",
+              "inconsistent",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "inconsistent: everything read was used, but the export changed while we read it."
+          },
+          "snapshot_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Date"
+          },
+          "pages_expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Expected"
+          },
+          "pages_stored": {
+            "type": "integer",
+            "title": "Pages Stored"
+          },
+          "records_with_id": {
+            "type": "integer",
+            "title": "Records With Id"
+          },
+          "records_quarantined": {
+            "type": "integer",
+            "title": "Records Quarantined"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "missing_pages, mixed_export or records_moved_between_pages.",
+            "examples": [
+              []
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code",
+            "description": "Why a pull failed. Starting it again resumes it."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "mode",
+          "status",
+          "snapshot_date",
+          "pages_expected",
+          "pages_stored",
+          "records_with_id",
+          "records_quarantined",
+          "problems",
+          "error_code",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Run"
+      },
+      "Worklist": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorklistEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as ?cursor= to get the next page. null: this is the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Worklist"
+      },
+      "WorklistEntry": {
+        "properties": {
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id",
+            "description": "Our ID. Opaque, so it is safe in URLs."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name",
+            "examples": [
+              "Robert"
+            ]
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name",
+            "examples": [
+              "Quillfeather"
+            ]
+          },
+          "birth_year": {
+            "type": "integer",
+            "title": "Birth Year",
+            "examples": [
+              1950
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "examples": [
+              "555-010-2000"
+            ]
+          },
+          "preferred_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Language",
+            "examples": [
+              "en"
+            ]
+          },
+          "care_manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Manager",
+            "examples": [
+              "Tester A."
+            ]
+          },
+          "risk_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Level",
+            "description": "Very High, High, Moderate, Low, or null when unknown."
+          },
+          "open_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open Gaps",
+            "description": "Open quality measures.",
+            "examples": [
+              [
+                "CBP",
+                "EED"
+              ]
+            ]
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact At",
+            "description": "UTC. null: never contacted."
+          },
+          "last_contact_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Outcome",
+            "examples": [
+              "no_answer"
+            ]
+          },
+          "outreach_consent": {
+            "type": "string",
+            "title": "Outreach Consent",
+            "description": "revoked: do not contact. unknown: not asked yet, which is not an opt-out."
+          },
+          "enrollment_status": {
+            "type": "string",
+            "title": "Enrollment Status",
+            "description": "active, pending or deceased."
+          },
+          "contactable": {
+            "type": "boolean",
+            "title": "Contactable",
+            "description": "false: this person must not be called."
+          },
+          "exclusion_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclusion Reasons",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "examples": [
+              []
+            ]
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags",
+            "description": "Worth knowing, not blocking: ask_consent, verify_phone, consent_conflict, care_manager_conflict, absent_from_latest_export, gaps_unknown and data-quality notes.",
+            "examples": [
+              [
+                "ask_consent"
+              ]
+            ]
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count",
+            "description": "How many source records were merged."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "Newest export that contained this person."
+          },
+          "priority_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Priority Reasons",
+            "examples": [
+              [
+                "risk:Very High",
+                "gaps:2",
+                "never_contacted"
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "golden_id",
+          "first_name",
+          "last_name",
+          "birth_year",
+          "sex",
+          "phone",
+          "preferred_language",
+          "care_manager",
+          "risk_level",
+          "open_gaps",
+          "last_contact_at",
+          "last_contact_outcome",
+          "outreach_consent",
+          "enrollment_status",
+          "contactable",
+          "exclusion_reasons",
+          "flags",
+          "source_count",
+          "as_of",
+          "priority_reasons"
+        ],
+        "title": "WorklistEntry"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Your tenant's API key. The key decides the tenant.",
+        "scheme": "bearer"
+      },
+      "HTTPBasic": {
+        "type": "http",
+        "description": "Any username; the password is the API key.",
+        "scheme": "basic"
+      }
+    }
+  }
+}

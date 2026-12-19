@@ -25,12 +25,34 @@ class ExportPage(BaseModel):
     """The vendor's page envelope. Records stay untyped here: one bad record must not
     reject the other 49."""
 
-    snapshot_date: date
+    snapshot_date: date = Field(description="Export date. Not in the future.", examples=["2026-03-01"])
     page: int = Field(ge=1)
     total_pages: int = Field(ge=1, le=1_000_000)
     next_page: str | None = None
-    schema_version: str = "v1"
-    data: list[Any]
+    schema_version: str = Field("v1", description="An unknown version is quarantined, not guessed.")
+    data: list[Any] = Field(
+        description="Vendor records, unchanged.",
+        examples=[
+            [
+                {
+                    "mbr_id": "T-1",
+                    "first_name": "Robert",
+                    "last_name": "Quillfeather",
+                    "birth_year": 1950,
+                    "sex": "M",
+                    "phone": "555-010-2000",
+                    "preferred_language": "en",
+                    "care_manager": "Tester A.",
+                    "risk_level": "High",
+                    "open_gaps": ["CBP"],
+                    "last_contact_at": "2026-02-10T10:00:00Z",
+                    "last_contact_outcome": "no_answer",
+                    "outreach_consent": "granted",
+                    "enrollment_status": "active",
+                }
+            ]
+        ],
+    )
 
     @field_validator("snapshot_date")
     @classmethod

@@ -35,5 +35,8 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
-        code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
-        return error_response(exc.status_code, code, code.replace("_", " "), request.state.request_id)
+        codes = {401: "unauthorized", 404: "not_found", 405: "method_not_allowed"}
+        code = codes.get(exc.status_code, "http_error")
+        response = error_response(exc.status_code, code, code.replace("_", " "), request.state.request_id)
+        response.headers.update(exc.headers or {})
+        return response

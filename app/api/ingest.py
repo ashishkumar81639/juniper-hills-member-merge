@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.schemas import PageResult, Run, errors
 from app.auth import current_tenant
 from app.db import get_session
 from app.errors import ApiError
@@ -11,14 +12,20 @@ from app.ingest.pipeline import ExportPage
 from app.ingest.runs import push_page
 from app.models import IngestPage, IngestRun
 
-router = APIRouter(prefix="/v1/ingest", tags=["ingest"])
+router = APIRouter(prefix="/v1/ingest", tags=["Ingest"])
 
 
-@router.post("/pages")
+@router.post(
+    "/pages",
+    summary="Push one export page",
+    response_model=PageResult,
+    responses=errors(e413="payload_too_large"),
+)
 async def ingest_page(
     page: ExportPage, tenant_id: str = Depends(current_tenant), session: AsyncSession = Depends(get_session)
 ):
-    """Push one vendor page exactly as exported. Safe to repeat, in any order."""
+    """Send a vendor page exactly as exported. Repeating a page, or sending pages in any order,
+    gives the same result. A bad record is quarantined; the rest of its page is still used."""
     run, landed = await push_page(session, tenant_id, page)
     return {
         "run_id": run.run_id,
@@ -33,10 +40,16 @@ async def ingest_page(
     }
 
 
-@router.get("/runs/{run_id}")
+@router.get(
+    "/runs/{run_id}",
+    summary="Progress of one export",
+    response_model=Run,
+    responses=errors(e404="not_found"),
+)
 async def get_run(
     run_id: UUID, tenant_id: str = Depends(current_tenant), session: AsyncSession = Depends(get_session)
 ):
+    """How much of the export arrived, and whether it stayed consistent."""
     run = await session.scalar(
         select(IngestRun).where(IngestRun.tenant_id == tenant_id, IngestRun.run_id == run_id)
     )
@@ -55,17 +68,5 @@ async def run_view(session: AsyncSession, run: IngestRun) -> dict:
             ).where(IngestPage.run_id == run.run_id)
         )
     ).one()
-    return {
-        "run_id": run.run_id,
-        "mode": run.mode,
-        "status": run.status,
-        "snapshot_date": run.snapshot_date,
-        "pages_expected": run.pages_expected,
-        "pages_stored": pages,
-        "records_with_id": records,
-        "records_quarantined": quarantined,
-        "problems": run.problems,
-        "error_code": run.error_code,
-        "started_at": run.started_at,
-        "finished_at": run.finished_at,
-    }
+    stored = {"pages_stored": pages, "records_with_id": records, "records_quarantined": quarantined}
+    return {name: getattr(run, name) for name in Run.model_fields if name not in stored} | stored
