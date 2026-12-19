@@ -22,3 +22,8 @@ def test_the_mock_does_not_replace_a_real_vendor():
     both = sources(mock_corvana=True, vendor_sources=real)
     assert both["juniper-hills"].base_url == "https://vendor.test/v1"
     assert "/mock/" in both["demo-mock"].base_url
+
+
+def test_the_example_file_as_it_is_starts_without_a_schedule(monkeypatch):
+    monkeypatch.setenv("DAILY_PULL_UTC", "")
+    assert Settings(database_url="postgresql://db/x", golden_id_namespace="n").daily_pull_utc is None
