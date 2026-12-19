@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.domain import rules
-from app.domain.eligibility import exclusion_reasons
+from app.domain.eligibility import exclusion_reasons, must_never_be_called
 from app.domain.matching import Pair, resolve
 from app.domain.priority import priority
 from app.domain.survivorship import build_golden, build_record
@@ -71,19 +71,33 @@ async def rebuild_people(session: AsyncSession, tenant_id: str, touched: set[str
 
     resolution = resolve(records, overrides, get_settings().block_cap)
 
+    people = [
+        build_golden([records[k] for k in cluster], [o for k in cluster for o in outcomes.get(k, [])])
+        for cluster in resolution.clusters
+    ]
+    # An unsure pair stays two people, but one person's opt-out must still protect the other.
+    blocked = {
+        k
+        for cluster, golden in zip(resolution.clusters, people, strict=True)
+        if must_never_be_called(golden)
+        for k in cluster
+    }
+    at_risk = {k for pair in resolution.reviews if blocked.intersection(pair) for k in pair} - blocked
+
     rows = []
-    for cluster in resolution.clusters:
-        golden = build_golden(
-            [records[k] for k in cluster], [o for k in cluster for o in outcomes.get(k, [])]
-        )
+    for cluster, golden in zip(resolution.clusters, people, strict=True):
         golden_id = golden_id_for(tenant_id, cluster[0])  # lowest record key
-        rows.append(_golden_row(tenant_id, golden_id, golden, bool(held.intersection(cluster))))
+        reasons = exclusion_reasons(
+            golden,
+            on_hold=bool(held.intersection(cluster)),
+            may_be_opted_out=bool(at_risk.intersection(cluster)),
+        )
+        rows.append(_golden_row(tenant_id, golden_id, golden, reasons))
     await _save_people(session, tenant_id, resolution.clusters, rows)
     await _save_reviews(session, tenant_id, records, resolution.reviews)
 
 
-def _golden_row(tenant_id: str, golden_id: UUID, golden: Golden, on_hold: bool) -> dict:
-    reasons = exclusion_reasons(golden, on_hold)
+def _golden_row(tenant_id: str, golden_id: UUID, golden: Golden, reasons: list[str]) -> dict:
     p = priority(golden)
     return asdict(golden) | {
         "tenant_id": tenant_id,

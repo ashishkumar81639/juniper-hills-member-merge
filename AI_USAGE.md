@@ -17,6 +17,8 @@ checking the result against the provided export.
 | 6 | A redirect table for old golden IDs | It depended on the order of merges and needed loop protection | Each record keeps the ID it has alone, which resolves any old ID |
 | 7 | Five AI agents building in parallel | Mismatched interfaces were the largest risk | Built in one pass, slice by slice |
 | 8 | Vendor pull sent an empty `Bearer` header when no token was set | Invalid HTTP; unit tests with fakes missed it, running the container found it | Header sent only with a token; test over real HTTP added |
+| 9 | An unsure match to a person who opted out could still be called | A missed merge could lead to calling someone who said no | Found in review: kept off worklists until a human answers |
+| 10 | Any tenant could pull the mock vendor's invented people | One call could mix fake members into a real tenant | Found in review: only the demo tenant may pull the mock |
 
 ## What I did myself
 

@@ -98,7 +98,8 @@ class Member(BaseModel):
     enrollment_status: str = Field(description="active, pending or deceased.")
     contactable: bool = Field(description="false: this person must not be called.")
     exclusion_reasons: list[str] = Field(
-        description="Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+        description="Why not: revoked, deceased, pending, on_hold (bad or disputed data), "
+        "possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
         examples=[[]],
     )
     flags: list[str] = Field(

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     rate_limit_rps: float = 2.5  # the vendor allows 3
     retry_base_seconds: float = 0.5
     mock_corvana: bool = False
+    mock_tenant: str = "demo-mock"  # the only tenant that may pull the mock's invented people
     port: int = 8000
 
     @model_validator(mode="after")
@@ -33,6 +34,10 @@ class Settings(BaseSettings):
         if self.mock_corvana and not self.corvana_base_url:
             self.corvana_base_url = f"http://127.0.0.1:{self.port}/mock/corvana/v1"
         return self
+
+    def may_pull(self, tenant_id: str) -> bool:
+        from_mock = "/mock/corvana/" in self.corvana_base_url
+        return bool(self.corvana_base_url) and (not from_mock or tenant_id == self.mock_tenant)
 
     @field_validator("database_url")
     @classmethod

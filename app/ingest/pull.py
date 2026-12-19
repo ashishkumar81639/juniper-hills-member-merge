@@ -24,8 +24,8 @@ _tasks: set[asyncio.Task] = set()  # asyncio forgets tasks nobody holds on to
 
 
 async def start_pull(session: AsyncSession, tenant_id: str) -> IngestRun:
-    if not get_settings().corvana_base_url:
-        raise ApiError(503, "source_not_configured", "CORVANA_BASE_URL is not set")
+    if not get_settings().may_pull(tenant_id):
+        raise ApiError(503, "source_not_configured", "No vendor API is configured for this tenant")
     await lock_tenant(session, tenant_id)
     now = datetime.now(UTC)
     run = await session.scalar(

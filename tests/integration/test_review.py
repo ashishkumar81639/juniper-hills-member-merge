@@ -61,3 +61,22 @@ async def test_full_rebuild_changes_nothing(api, snapshot):
     before = await snapshot()
     assert await rebuild_tenant("tenant-a") == 4
     assert await snapshot() == before
+
+
+async def test_unsure_match_with_an_opted_out_person_is_not_called(api):
+    """They may be the same person, so don't call either until a human has answered."""
+    other = raw("B", phone="555-010-9999")
+    await push(api, page(raw("A", outreach_consent="revoked"), other))
+    b = (await lookup(api, "B")).json()
+    assert (b["outreach_consent"], b["exclusion_reasons"]) == ("granted", ["possible_match_opted_out"])
+
+    [item] = (await api.get("/v1/review-items")).json()["items"]
+    await api.post(f"/v1/review-items/{item['id']}/decision", json={"decision": "reject"})
+    assert (await lookup(api, "B")).json()["contactable"] is True  # a different person after all
+
+
+async def test_opt_out_on_a_later_page_still_protects_the_unsure_match(api):
+    await push(api, page(raw("B", phone="555-010-9999"), page=1, total=2))
+    assert (await lookup(api, "B")).json()["contactable"] is True
+    await push(api, page(raw("A", enrollment_status="deceased"), page=2, total=2))
+    assert (await lookup(api, "B")).json()["exclusion_reasons"] == ["possible_match_opted_out"]

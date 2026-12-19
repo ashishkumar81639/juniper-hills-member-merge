@@ -1895,7 +1895,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]
@@ -2106,7 +2106,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]
@@ -2822,7 +2822,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]

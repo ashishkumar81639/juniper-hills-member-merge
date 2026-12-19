@@ -117,7 +117,8 @@ those three are not merged. Human answers always win and survive later exports.
 | Deceased | One valid report is enough, even if a later one disagrees (flagged) |
 | Open gaps | All gaps from the newest export, because gaps are "as of" the export date |
 
-**Who is on a worklist?** Not: revoked, deceased, pending, on hold, or without an open CBP, EED or
+**Who is on a worklist?** Not: revoked, deceased, pending, on hold, possibly the
+same person as someone revoked or deceased, or without an open CBP, EED or
 BCS-E gap. Order: wrong numbers last, then higher risk, more gaps, longest since contact (never
 contacted first).
 
@@ -153,7 +154,7 @@ from a fixed list of fields and use route templates, not URLs. Errors name field
 ## Cut, and known limits
 
 - **No real vendor pull.** The documented address does not exist, so the pull is tested against fakes and the mock.
-- **A missed match can hide an opt-out.** Until a reviewer answers, an unsure pair stays two people, and one's `revoked` does not block the other.
+- **An unsure pair stays two people until someone answers.** If one is revoked or deceased, the other is kept off worklists too (`possible_match_opted_out`).
 - **Bad records hold their member** until someone dismisses or replays them, even if a good export follows.
 - **A record skipped because the export shifted backwards** is caught only by the next export.
 - Single field corrections, user accounts, schema migrations and closing gaps from claims are not built.
