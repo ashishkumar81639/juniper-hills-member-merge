@@ -60,7 +60,8 @@ The vendor's documented address does not exist, so on the live deployment a smal
 ([deploy/vendor](deploy/vendor)) serves the provided export over HTTP, with a token and the documented
 rate limit. The cron job is in [deploy/cron](deploy/cron).
 
-`POST /v1/ingest/pages` is a fallback for loading a file by hand, and uses the same code.
+`POST /v1/ingest/pages` is a fallback for loading a file by hand, and uses the same code. It is left out
+of `/docs` so that nobody loads the example by accident.
 
 ## Endpoints
 

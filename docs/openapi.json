@@ -56,73 +56,6 @@
         }
       }
     },
-    "/v1/ingest/pages": {
-      "post": {
-        "tags": [
-          "Ingest"
-        ],
-        "summary": "Push one export page",
-        "description": "Send a vendor page exactly as exported. Repeating a page, or sending pages in any order,\ngives the same result. A bad record is quarantined; the rest of its page is still used.",
-        "operationId": "ingest_page_v1_ingest_pages_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExportPage"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResult"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "validation_failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "payload_too_large",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/v1/ingest/runs": {
       "post": {
         "tags": [
@@ -1557,84 +1490,6 @@
         ],
         "title": "ErrorDetail"
       },
-      "ExportPage": {
-        "properties": {
-          "snapshot_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Snapshot Date",
-            "description": "Export date. Not in the future.",
-            "examples": [
-              "2026-03-01"
-            ]
-          },
-          "page": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Page"
-          },
-          "total_pages": {
-            "type": "integer",
-            "maximum": 1000000.0,
-            "minimum": 1.0,
-            "title": "Total Pages"
-          },
-          "next_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Page"
-          },
-          "schema_version": {
-            "type": "string",
-            "title": "Schema Version",
-            "description": "An unknown version is quarantined, not guessed.",
-            "default": "v1"
-          },
-          "data": {
-            "items": {},
-            "type": "array",
-            "title": "Data",
-            "description": "Vendor records, unchanged.",
-            "examples": [
-              [
-                {
-                  "birth_year": 1950,
-                  "care_manager": "Tester A.",
-                  "enrollment_status": "active",
-                  "first_name": "Robert",
-                  "last_contact_at": "2026-02-10T10:00:00Z",
-                  "last_contact_outcome": "no_answer",
-                  "last_name": "Quillfeather",
-                  "mbr_id": "T-1",
-                  "open_gaps": [
-                    "CBP"
-                  ],
-                  "outreach_consent": "granted",
-                  "phone": "555-010-2000",
-                  "preferred_language": "en",
-                  "risk_level": "High",
-                  "sex": "M"
-                }
-              ]
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "snapshot_date",
-          "page",
-          "total_pages",
-          "data"
-        ],
-        "title": "ExportPage",
-        "description": "The vendor's page envelope. Records stay untyped here: one bad record must not\nreject the other 49."
-      },
       "History": {
         "properties": {
           "golden_id": {
@@ -2288,35 +2143,6 @@
         ],
         "title": "OutcomeResult"
       },
-      "PageResult": {
-        "properties": {
-          "run_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Run Id"
-          },
-          "run_status": {
-            "type": "string",
-            "title": "Run Status",
-            "description": "running until every page of the export has arrived."
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "records": {
-            "$ref": "#/components/schemas/RecordCounts"
-          }
-        },
-        "type": "object",
-        "required": [
-          "run_id",
-          "run_status",
-          "page",
-          "records"
-        ],
-        "title": "PageResult"
-      },
       "QuarantineList": {
         "properties": {
           "items": {
@@ -2375,38 +2201,6 @@
           "record"
         ],
         "title": "QuarantinedRecord"
-      },
-      "RecordCounts": {
-        "properties": {
-          "seen": {
-            "type": "integer",
-            "title": "Seen",
-            "description": "Records on this page."
-          },
-          "new": {
-            "type": "integer",
-            "title": "New",
-            "description": "Contents stored for the first time. 0 when a page is replayed."
-          },
-          "unchanged": {
-            "type": "integer",
-            "title": "Unchanged",
-            "description": "Contents we already had."
-          },
-          "quarantined": {
-            "type": "integer",
-            "title": "Quarantined",
-            "description": "Records set aside because they can't be trusted."
-          }
-        },
-        "type": "object",
-        "required": [
-          "seen",
-          "new",
-          "unchanged",
-          "quarantined"
-        ],
-        "title": "RecordCounts"
       },
       "ReplayResult": {
         "properties": {

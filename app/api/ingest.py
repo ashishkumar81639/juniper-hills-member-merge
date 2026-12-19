@@ -19,6 +19,7 @@ router = APIRouter(prefix="/v1/ingest", tags=["Ingest"])
 
 @router.post(
     "/pages",
+    include_in_schema=False,  # a fallback: "Try it out" would load the made-up example into real data
     summary="Push one export page",
     response_model=PageResult,
     responses=errors(e413="payload_too_large"),
