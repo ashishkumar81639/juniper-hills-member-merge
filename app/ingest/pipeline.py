@@ -109,7 +109,13 @@ async def land_records(
     if good:
         result.new = await _store_versions(session, tenant_id, good)
     if bad:
-        await session.execute(insert(Quarantine).values(list(bad.values())).on_conflict_do_nothing())
+        stmt = insert(Quarantine).values(list(bad.values()))
+        latest = func.greatest(Quarantine.snapshot_date, stmt.excluded.snapshot_date)
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["tenant_id", "raw_hash"], set_={"snapshot_date": latest}
+            )
+        )
     result.unchanged = result.seen - result.quarantined - result.new
 
     touched = {key for key, _ in good} | {row["record_key"] for row in bad.values() if row["record_key"]}
