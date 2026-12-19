@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 
 from app import mock_corvana
 from app.api import admin, health, ingest, members, outcomes, review
@@ -44,6 +45,12 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestMiddleware, max_body_bytes=settings.max_body_bytes)
     install_error_handlers(app)
     app.include_router(health.router)
+
+    @app.get("/", include_in_schema=False)
+    async def home():
+        """Someone opening the bare address should land on the API docs."""
+        return RedirectResponse("/docs")
+
     for module in (ingest, members, outcomes, review, admin):
         app.include_router(module.router, responses=errors(e401="unauthorized", e422="validation_failed"))
     if settings.mock_corvana:

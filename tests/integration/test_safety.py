@@ -136,3 +136,8 @@ async def test_health_and_docs_are_open(anonymous):
     assert (await anonymous.get("/healthz")).json() == {"status": "ok"}
     assert (await anonymous.get("/readyz")).json() == {"status": "ready"}
     assert (await anonymous.get("/docs")).status_code == 200
+
+
+async def test_bare_address_leads_to_the_docs(anonymous):
+    response = await anonymous.get("/")
+    assert (response.status_code, response.headers["location"]) == (307, "/docs")
