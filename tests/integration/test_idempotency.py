@@ -1,5 +1,6 @@
 """Replaying, reordering or repeating pages must never change the result."""
 
+import asyncio
 import json
 from itertools import permutations
 
@@ -67,6 +68,15 @@ async def test_replay_writes_nothing_new(api, snapshot, session):
     assert (await session.execute(updated)).all() == times
     assert await session.scalar(audit) == events
     assert await session.scalar(text("SELECT count(*) FROM ingest_runs")) == 1
+
+
+async def test_pages_pushed_at_the_same_moment_give_the_same_result(api, snapshot, wipe):
+    pages = export_pages()
+    await push(api, *pages)
+    expected = await snapshot()
+    await wipe()
+    await asyncio.gather(*(push(api, p) for p in pages * 2))
+    assert await snapshot() == expected
 
 
 async def test_records_moving_between_pages_are_not_counted_twice(api, snapshot):

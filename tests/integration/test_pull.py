@@ -6,11 +6,14 @@ import time
 import httpx
 import pytest
 import respx
+import uvicorn
+from fastapi import FastAPI
 from sqlalchemy import text
 
+from app import mock_corvana
 from app.config import get_settings
 from app.ingest import pull
-from app.ingest.sources import HttpPageSource
+from app.ingest.sources import HttpPageSource, next_page_number
 from app.mock_corvana import MEMBERS
 from tests.factory import DAY2, page, raw
 from tests.integration.test_members import lookup
@@ -116,6 +119,29 @@ async def test_requests_are_paced(corvana):
         for _ in range(4):
             await source.fetch(1)
     assert time.monotonic() - started >= 0.15
+
+
+async def test_pull_from_the_mock_over_real_http_rules(clean):
+    """No token configured: the request must still be valid HTTP, and the mock must page correctly."""
+    server = FastAPI()
+    server.include_router(mock_corvana.router)
+    config = uvicorn.Config(server, port=0, log_config=None, lifespan="off")
+    running = uvicorn.Server(config)
+    task = asyncio.create_task(running.serve())
+    while not running.started:
+        await asyncio.sleep(0.01)
+    port = running.servers[0].sockets[0].getsockname()[1]
+    seen, number = 0, 1
+    async with httpx.AsyncClient() as client:
+        base = f"http://127.0.0.1:{port}/mock/corvana/v1"
+        source = HttpPageSource(client, base, token="", rps=100, retry_base=0)  # too fast: gets 429s
+        while number:
+            export = await source.fetch(number)
+            seen += len(export.data)
+            number = next_page_number(export)
+    running.should_exit = True
+    await task
+    assert seen == len(MEMBERS)
 
 
 def test_mock_people_are_synthetic():

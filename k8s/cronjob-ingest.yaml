@@ -1,0 +1,39 @@
+# Starts the daily pull early enough for the 08:30 call list.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: member-merge-daily-pull
+spec:
+  schedule: "0 6 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: start-pull
+              image: curlimages/curl:8.11.1
+              command: ["sh", "-c"]
+              args:
+                - >-
+                  curl --fail --silent --show-error -X POST
+                  -H "Authorization: Bearer $API_KEY"
+                  http://member-merge/v1/ingest/runs
+              env:
+                - name: API_KEY
+                  valueFrom:
+                    secretKeyRef: { name: member-merge-cron, key: API_KEY }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { cpu: 100m, memory: 64Mi }
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }

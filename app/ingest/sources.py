@@ -24,7 +24,9 @@ class SourceError(Exception):
 
 class HttpPageSource:
     def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, rps: float, retry_base: float):
-        self.client, self.url, self.token = client, base_url.rstrip("/") + "/members", token
+        self.client, self.url = client, base_url.rstrip("/") + "/members"
+        # "Bearer " with nothing after it is an illegal header, and the mock needs no token.
+        self.headers = {"Authorization": f"Bearer {token}"} if token else {}
         self.gap, self.retry_base = 1 / rps, retry_base
         self.next_start = 0.0
 
@@ -33,9 +35,7 @@ class HttpPageSource:
             await self._pace()
             wait = self.retry_base * 2**attempt * random.uniform(1, 1.5)
             try:
-                response = await self.client.get(
-                    self.url, params={"page": number}, headers={"Authorization": f"Bearer {self.token}"}
-                )
+                response = await self.client.get(self.url, params={"page": number}, headers=self.headers)
             except httpx.TransportError:
                 code = "source_unreachable"
             else:

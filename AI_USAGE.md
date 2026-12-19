@@ -1,0 +1,23 @@
+# AI usage
+
+Tool: Claude Code (Claude Opus 5.5).
+
+Used for: discussing the design, writing the code, tests and documents from that design, and
+checking the result against the provided export.
+
+## AI output that was rejected or fixed
+
+| # | AI output | Problem | What was done |
+|---|---|---|---|
+| 1 | Tenant taken from an `X-Tenant-ID` header | On a public URL anyone could type another tenant's name | Tenant comes only from a hashed API key |
+| 2 | Version key `(mbr_id, event time)` | Contact time can be null, and a record can change without a new contact | Key is a hash of the record's content; event time only orders versions |
+| 3 | Ties between versions broken by arrival time | The same pages in another order gave a different winner | Ties use the export date, then "revoked", then the hash |
+| 4 | Missing contact time replaced by the export date | A never-contacted version could beat a real, later contact | Missing sorts as oldest; consent from the newest export always counts |
+| 5 | Blocks over 50 records skipped | A common surname could silently undo correct merges | The cap applies only to review suggestions, never to automatic merges |
+| 6 | A redirect table for old golden IDs | It depended on the order of merges and needed loop protection | Each record keeps the ID it has alone, which resolves any old ID |
+| 7 | Five AI agents building in parallel | Mismatched interfaces were the largest risk | Built in one pass, slice by slice |
+| 8 | Vendor pull sent an empty `Bearer` header when no token was set | Invalid HTTP; unit tests with fakes missed it, running the container found it | Header sent only with a token; test over real HTTP added |
+
+## What I did myself
+
+> **TODO (owner):** write this section personally. Nothing here has been filled in on your behalf.

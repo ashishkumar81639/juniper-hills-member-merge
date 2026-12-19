@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: member-merge
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: member-merge }
+  template:
+    metadata:
+      labels: { app: member-merge }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: registry.example/member-merge:1.0.0
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: member-merge }
+            - secretRef: { name: member-merge }
+          startupProbe: # up to 60 s for the first start
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe: # no database check: a DB outage must not restart the pods
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe: # DB down: stop sending traffic
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
