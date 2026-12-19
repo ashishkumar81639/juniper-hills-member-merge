@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Juniper Hills Member Merge",
-    "description": "\nTurns member exports into one trusted record per person, and a call list per care manager.\n\n* **API key:** send `Authorization: Bearer <key>`. The key decides the tenant; nothing else can.\n* **Replays are safe:** send any page again, in any order. Nothing is counted twice.\n* **Member IDs never go in URLs,** because URLs end up in logs. Look people up with\n  `POST /v1/members/lookup`; the `golden_id` you get back is opaque and safe to use in a path.\n\nAll examples are invented.\n",
+    "description": "\nTurns member exports into one trusted record per person, and a call list per care manager.\n\n* **Care managers** log in with a username and password, and see only their own members.\n* **Systems** send `Authorization: Bearer <API key>`. The key decides the tenant; nothing else can.\n* **Replays are safe:** send any page again, in any order. Nothing is counted twice.\n* **Member IDs never go in URLs,** because URLs end up in logs. Look people up with\n  `POST /v1/members/lookup`; the `golden_id` you get back is opaque and safe to use in a path.\n\nAll examples are invented.\n",
     "version": "1.0.0"
   },
   "paths": {
@@ -54,6 +54,178 @@
             }
           }
         }
+      }
+    },
+    "/v1/login": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Log in as a care manager",
+        "description": "Returns a token that works for a limited time and only for your own members. In /docs, use\nthe Authorize button instead.",
+        "operationId": "log_in_v1_login_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_log_in_v1_login_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/logout": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "End this login",
+        "description": "The token stops working at once. An API key is not affected.",
+        "operationId": "log_out_v1_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/users": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Create a login for a care manager",
+        "description": "Needs the tenant's API key. The password is stored only as a slow, salted hash.",
+        "operationId": "create_user_v1_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown_care_manager",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "username_taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/v1/ingest/runs": {
@@ -312,6 +484,9 @@
         "security": [
           {
             "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
           }
         ]
       }
@@ -327,6 +502,9 @@
         "security": [
           {
             "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
           }
         ],
         "parameters": [
@@ -465,6 +643,9 @@
         "security": [
           {
             "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
           }
         ],
         "parameters": [
@@ -551,6 +732,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "not_your_list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -567,6 +758,9 @@
         "security": [
           {
             "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
           }
         ],
         "parameters": [
@@ -644,6 +838,16 @@
           },
           "400": {
             "description": "invalid_cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "not_your_list",
             "content": {
               "application/json": {
                 "schema": {
@@ -738,6 +942,9 @@
         "security": [
           {
             "HTTPBearer": []
+          },
+          {
+            "OAuth2PasswordBearer": []
           }
         ]
       }
@@ -1361,6 +1568,65 @@
         ],
         "title": "ActionResult"
       },
+      "Body_log_in_v1_login_post": {
+        "properties": {
+          "grant_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^password$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grant Type"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "title": "Password"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "default": ""
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "format": "password",
+            "title": "Client Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Body_log_in_v1_login_post"
+      },
       "ClaimsFeed": {
         "properties": {
           "data": {
@@ -1407,6 +1673,24 @@
           "rejected"
         ],
         "title": "ClaimsResult"
+      },
+      "CreatedUser": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "care_manager": {
+            "type": "string",
+            "title": "Care Manager"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "care_manager"
+        ],
+        "title": "CreatedUser"
       },
       "Decision": {
         "properties": {
@@ -2074,6 +2358,42 @@
         ],
         "title": "MemberList"
       },
+      "NewUser": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "pattern": "^[a-z0-9._-]{3,50}$",
+            "title": "Username",
+            "examples": [
+              "tester.a"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 12,
+            "title": "Password",
+            "examples": [
+              "a-long-made-up-password"
+            ]
+          },
+          "care_manager": {
+            "type": "string",
+            "title": "Care Manager",
+            "description": "Exact name in the member data.",
+            "examples": [
+              "Tester A."
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "care_manager"
+        ],
+        "title": "NewUser"
+      },
       "OutcomeReport": {
         "properties": {
           "outcome_id": {
@@ -2430,6 +2750,32 @@
         ],
         "title": "Run"
       },
+      "Token": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Send as Authorization: Bearer <token>."
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds."
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in"
+        ],
+        "title": "Token"
+      },
       "Worklist": {
         "properties": {
           "items": {
@@ -2689,8 +3035,18 @@
     "securitySchemes": {
       "HTTPBearer": {
         "type": "http",
-        "description": "Your tenant's API key. The key decides the tenant.",
+        "description": "For systems: your tenant's API key.",
         "scheme": "bearer"
+      },
+      "OAuth2PasswordBearer": {
+        "type": "oauth2",
+        "description": "For care managers.",
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "/v1/login"
+          }
+        }
       },
       "HTTPBasic": {
         "type": "http",

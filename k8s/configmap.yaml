@@ -3,6 +3,7 @@ kind: ConfigMap
 metadata:
   name: member-merge
 data:
+  # DAILY_PULL_UTC is left out: here the CronJob starts the pull.
   LOG_LEVEL: INFO
   RATE_LIMIT_RPS: "2.5"
   BLOCK_CAP: "50"

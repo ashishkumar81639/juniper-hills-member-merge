@@ -35,6 +35,10 @@ checking the result against the provided export.
 - **Scheduled pull.** A daily job starts the pull and the service fetches the pages. Claude had made
   loading pages by hand the main route, and I rejected that.
 
+- **Logins.** Care managers must not share an API key. I asked for a username and password login; each
+  login sees only its own members and expires.
+- **No vendor lock-in.** The daily job first used the hosting provider's cron. I had it moved into the app.
+
 **How I steered the AI**
 
 - I asked for a design built around failure cases instead of the sample file, kept simple, with mistakes

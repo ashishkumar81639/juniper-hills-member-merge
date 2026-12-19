@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas import OutcomeReport, OutcomeResult, errors
 from app.api.views import audit, find_member
-from app.auth import current_tenant
+from app.auth import Caller, current_caller
 from app.db import get_session, lock_tenant
 from app.errors import ApiError
 from app.ingest.golden import rebuild_people
@@ -26,16 +26,18 @@ router = APIRouter(prefix="/v1", tags=["Worklist"])
 async def report_outcome(
     body: OutcomeReport,
     response: Response,
-    tenant_id: str = Depends(current_tenant),
+    caller: Caller = Depends(current_caller),
     session: AsyncSession = Depends(get_session),
 ):
     """Updates the member's last contact, and so their place on the worklist, if this call is newer
     than what the vendor sent. Never changes consent."""
+    tenant_id = caller.tenant_id
     contacted_at = body.contacted_at.astimezone(UTC)
     if contacted_at > datetime.now(UTC) + timedelta(minutes=5):  # tolerate clock differences
         raise ApiError(422, "validation_failed", "contacted_at is in the future")
     await lock_tenant(session, tenant_id)
     member = await find_member(session, tenant_id, body.golden_id)
+    caller.check_may_see(member)
     golden_id = member.golden_id
     records = set(
         await session.scalars(
@@ -62,7 +64,7 @@ async def report_outcome(
             contacted_at=contacted_at,
         )
     )
-    audit(session, tenant_id, "outcome_reported", [golden_id])
+    audit(session, tenant_id, "outcome_reported", [golden_id], by=caller.username)
     await session.flush()
     await rebuild_people(session, tenant_id, {anchor})
     await session.commit()

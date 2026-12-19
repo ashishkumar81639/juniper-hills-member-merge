@@ -33,6 +33,24 @@ class Tenant(Base):
     created_at: Mapped[datetime] = created()
 
 
+class User(Base):
+    """A care manager who can log in. They see only their own members."""
+
+    __tablename__ = "users"
+    username: Mapped[str] = mapped_column(primary_key=True)  # unique overall: it decides the tenant
+    tenant_id: Mapped[str]
+    care_manager: Mapped[str]
+    password_hash: Mapped[str]
+    created_at: Mapped[datetime] = created()
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    username: Mapped[str]
+    expires_at: Mapped[datetime]
+
+
 # --- Ingest bookkeeping ---
 
 

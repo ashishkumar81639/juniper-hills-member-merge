@@ -52,7 +52,9 @@ sequenceDiagram
 | Merge automatically only when every signal agrees | A similarity score | A wrong merge is worse than a missed one, and the rule can be explained | More pairs for people to review |
 | Revoked and deceased beat newer values across a person's records | Newest always wins | Calling that person is the worst outcome | Real re-consent may need a correction at the vendor |
 | Unsure match with an opted-out person is not called | Treat them as unrelated | It may be the same person | Someone callable can wait for a reviewer |
-| Tenant comes from the API key | A tenant header | Anyone could type a header | Keys must be issued and rotated |
+| Tenant comes from the API key or login | A tenant header | Anyone could type a header | Keys must be issued and rotated |
+| Care managers log in and see only their own members | Sharing the API key | One person can be removed, and reads show who looked | Passwords to manage until there is company sign-in |
+| The daily schedule runs inside the app | The host's cron | Works on any host | The app must be running |
 | One write lock per tenant | Finer locks | Simple, and correct under concurrent pushes | Limits write speed at 5M records |
 | PostgreSQL only | Queue or lakehouse now | 213,000 members and 25 care managers fit easily | Writes scale up, not out |
 

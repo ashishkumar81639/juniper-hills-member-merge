@@ -11,7 +11,7 @@ Python 3.12, FastAPI, PostgreSQL. Design: [HLD](docs/HLD.md), [LLD](docs/LLD.md)
 
 ```mermaid
 flowchart LR
-    T[Daily cron] -->|start| S[Ingest and merge service]
+    T[Daily schedule] -->|start| S[Ingest and merge service]
     V[Corvana API] -->|pages, over HTTP| S
     S <--> D[(PostgreSQL)]
     S --> W[Care-manager worklist app]
@@ -52,24 +52,41 @@ docker compose up -d db && uv sync && uv run pytest
 
 ## How data arrives
 
-A cron job calls `POST /v1/ingest/runs` every day at 10:00 UTC, early enough for the 08:30 call list in
-New York. The service then fetches every page from the tenant's vendor API: paced, retried, and resumed
-if it fails. Each tenant has its own vendor address and token (`VENDOR_SOURCES`).
+Every day at 10:00 UTC, early enough for the 08:30 call list in New York, the service fetches every page
+from the tenant's vendor API: paced, retried, and resumed if it fails. The schedule (`DAILY_PULL_UTC`) runs
+inside the app, so it works on any host. `POST /v1/ingest/runs` starts the same pull at any time. On
+Kubernetes, leave the setting empty and use `k8s/cronjob-ingest.yaml` instead. Each tenant has its own vendor address and token (`VENDOR_SOURCES`).
 
 The vendor's documented address does not exist, so on the live deployment a small private server
 ([deploy/vendor](deploy/vendor)) serves the provided export over HTTP, with a token and the documented
-rate limit. The cron job is in [deploy/cron](deploy/cron).
+rate limit.
 
 `POST /v1/ingest/pages` is a fallback for loading a file by hand, and uses the same code. It is left out
 of `/docs` so that nobody loads the example by accident.
 
+## Who can do what
+
+| Caller | Signs in with | Can do |
+|---|---|---|
+| System (worklist app, agent, operations) | The tenant's API key | Everything in its tenant |
+| Care manager | Username and password, `POST /v1/login` | See their own members and worklist, report calls |
+
+A login lasts 8 hours (`SESSION_HOURS`) and ends at once with `POST /v1/logout`. In `/docs`, use the
+**Authorize** button. Create a login with the API key:
+
+```sh
+curl -s -X POST $API/v1/users -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"username": "tester.a", "password": "a-long-made-up-password", "care_manager": "Tester A."}'
+```
+
 ## Endpoints
 
 `/docs` has every field and error code (also as [docs/openapi.json](docs/openapi.json)). All data
-routes need `Authorization: Bearer <key>`.
+routes need `Authorization: Bearer <API key or login token>`.
 
 | | |
 |---|---|
+| `POST /v1/login`, `POST /v1/logout`, `POST /v1/users` | Care-manager logins |
 | `POST /v1/ingest/runs`, `GET /v1/ingest/runs/{run_id}` | Pull a full export in the background; progress |
 | `POST /v1/ingest/pages` | Fallback: load one page by hand |
 | `POST /v1/ingest/claims` | Store claims as evidence |
@@ -139,7 +156,7 @@ same person as someone revoked or deceased, or without an open CBP, EED or
 BCS-E gap. Order: wrong numbers last, then higher risk, more gaps, longest since contact (never
 contacted first).
 
-**Safety.** The tenant comes only from the API key; another tenant's ID returns 404. Logs are built
+**Safety.** The tenant comes only from the API key or login; another tenant's ID returns 404. Logs are built
 from a fixed list of fields and use route templates, not URLs. Errors name fields, never values.
 
 ## Data issues found in the export
@@ -174,7 +191,7 @@ from a fixed list of fields and use route templates, not URLs. Errors name field
 - **An unsure pair stays two people until someone answers.** If one is revoked or deceased, the other is kept off worklists too (`possible_match_opted_out`).
 - **Bad records hold their member** until someone dismisses or replays them, even if a good export follows.
 - **A record skipped because the export shifted backwards** is caught only by the next export.
-- Single field corrections, user accounts, schema migrations and closing gaps from claims are not built.
+- Single field corrections, company sign-in (SSO), password reset, login rate limiting, schema migrations and closing gaps from claims are not built.
 - **Kubernetes manifests** (`k8s/`) pass schema validation but have not been run in a cluster.
 
 After changing a matching or survivorship rule: `python -m app.rebuild --tenant <id>`.

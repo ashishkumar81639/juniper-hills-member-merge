@@ -1,5 +1,6 @@
 """All settings come from environment variables."""
 
+from datetime import time
 from functools import lru_cache
 
 from pydantic import BaseModel, field_validator, model_validator
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     # JSON {tenant_id: {"base_url": ..., "token": ...}}. Secret. Each tenant pulls only from its own
     # vendor account, so one tenant's export can never land in another.
     vendor_sources: dict[str, VendorSource] = {}
+    daily_pull_utc: time | None = None  # "10:00". Empty: no schedule, start pulls through the API
+    session_hours: float = 8
     rate_limit_rps: float = 2.5  # the vendor allows 3
     retry_base_seconds: float = 0.5
     mock_corvana: bool = False

@@ -24,6 +24,7 @@ Every table of member data starts its key or its queries with `tenant_id`.
 | Table | Holds |
 |---|---|
 | `tenants` | Tenant and the hash of its API key |
+| `users`, `login_sessions` | Care-manager logins; hashes only, never passwords or tokens |
 | `ingest_runs`, `ingest_pages` | Which exports and pages arrived |
 | `source_versions` | Every distinct content of every source record |
 | `quarantine` | Records we could not trust, with a reason |
@@ -109,3 +110,7 @@ stateDiagram-v2
 
 Requests are paced at 2.5 per second. A 429 waits for `Retry-After`; network and 5xx errors back off,
 up to five attempts. A run with no progress for five minutes can be taken over.
+
+`app/scheduler.py` starts the daily pull. Every minute it asks the database whether today's pull has
+happened, so a restart or a second replica neither skips a day nor pulls twice. A failed pull is retried
+after 15 minutes.

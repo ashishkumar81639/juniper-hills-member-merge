@@ -25,6 +25,26 @@ def errors(**codes: str) -> dict:
     return {int(name[1:]): {"model": ErrorBody, "description": code} for name, code in codes.items()}
 
 
+# --- Login ---
+
+
+class NewUser(BaseModel):
+    username: str = Field(pattern=r"^[a-z0-9._-]{3,50}$", examples=["tester.a"])
+    password: str = Field(min_length=12, max_length=200, examples=["a-long-made-up-password"])
+    care_manager: str = Field(description="Exact name in the member data.", examples=["Tester A."])
+
+
+class CreatedUser(BaseModel):
+    username: str
+    care_manager: str
+
+
+class Token(BaseModel):
+    access_token: str = Field(description="Send as Authorization: Bearer <token>.")
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int = Field(description="Seconds.")
+
+
 # --- Ingest ---
 
 
