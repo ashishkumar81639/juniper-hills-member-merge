@@ -22,4 +22,15 @@ checking the result against the provided export.
 
 ## What I did myself
 
-> **TODO (owner):** write this section personally. Nothing here has been filled in on your behalf.
+- **Set the direction.** I asked for a design built around failure cases instead of the sample file,
+  kept simple, and with mistakes that can be corrected later.
+- **Challenged the design.** The first version used synchronous database access. I pushed back because
+  it would not hold up at larger scale, and we moved to async.
+- **Asked what could go wrong.** For example: the same record on two pages, or new data arriving while
+  an export is being read.
+- **Set the scope.** I made a live API pull a requirement alongside file loading, and kept the
+  Kubernetes manifests in when they had been left out.
+- **Chose the tooling.** I switched the project from pip to uv.
+
+Claude proposed many of the detailed rules and wrote the code. I am responsible for the result and will
+answer for every decision in it.
