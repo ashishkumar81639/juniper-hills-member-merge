@@ -22,17 +22,27 @@ checking the result against the provided export.
 
 ## What I did myself
 
-- **Set the direction.** I asked for a design built around failure cases instead of the sample file,
-  kept simple, and with mistakes that can be corrected later.
-- **Challenged the design.** The first version used synchronous database access. I pushed back because
-  it would not hold up at larger scale, and we moved to async.
-- **Asked what could go wrong.** For example: the same record on two pages, or new data arriving while
-  an export is being read.
-- **Set the scope.** I made a live API pull a requirement alongside file loading, and kept the
-  Kubernetes manifests in when they had been left out.
-- **Rejected hand-loading as the main route.** Claude had made pushing pages by hand the way data came in.
-  Real exports should arrive on their own, so a daily job now starts the pull and the service fetches the pages.
-- **Chose the tooling.** I switched the project from pip to uv.
+**Decisions I made**
 
-Claude proposed many of the detailed rules and wrote the code. I am responsible for the result and will
+- **Stack.** FastAPI with SQLAlchemy, and one PostgreSQL database. I chose Postgres over a NoSQL or OLAP
+  store because 213,000 members need transactions and indexed lookups more than elasticity. No Kafka
+  until the scale needs it.
+- **Matching.** No single ID is trusted. Merge automatically only when several strong signals agree; send
+  partial matches to a review queue; keep merge history so a bad merge can be undone.
+- **Conflicts.** The newest event time wins, not arrival order. `revoked` from any source blocks contact,
+  because calling someone who opted out is worse than missing one call.
+- **Privacy.** Member lookups are a `POST` with the ID in the body, so IDs stay out of URLs and logs.
+- **Scheduled pull.** A daily job starts the pull and the service fetches the pages. Claude had made
+  loading pages by hand the main route, and I rejected that.
+
+**How I steered the AI**
+
+- I asked for a design built around failure cases instead of the sample file, kept simple, with mistakes
+  that can be corrected later.
+- The first design used synchronous database access. I pushed back because it would not hold up at larger
+  scale, and we moved to async.
+- I asked what happens when a record is on two pages, or new data arrives while an export is being read.
+- I kept the Kubernetes manifests in when they had been left out, and switched the project from pip to uv.
+
+Claude helped me work through the Stage 1 decisions, proposed many of the detailed rules, and wrote the code. I am responsible for the result and will
 answer for every decision in it.
