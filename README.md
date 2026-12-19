@@ -3,7 +3,11 @@
 Takes paginated member exports, merges duplicate records into one trusted record per person, and
 gives each care manager a call list in priority order. Sending the same export twice changes nothing.
 
-Python 3.12, FastAPI, PostgreSQL. Scaling notes: [ARCHITECTURE.md](ARCHITECTURE.md).
+Python 3.12, FastAPI, PostgreSQL. Design: [HLD](docs/HLD.md), [LLD](docs/LLD.md). Scaling:
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Live:** https://api-production-caeb29c7.up.railway.app ([Swagger](https://api-production-caeb29c7.up.railway.app/docs), [ReDoc](https://api-production-caeb29c7.up.railway.app/redoc),
+[health](https://api-production-caeb29c7.up.railway.app/healthz), [readiness](https://api-production-caeb29c7.up.railway.app/readyz)). Data routes need an API key.
 
 ```mermaid
 flowchart LR

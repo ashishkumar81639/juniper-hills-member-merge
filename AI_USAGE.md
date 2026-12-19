@@ -2,6 +2,8 @@
 
 Tool: Claude Code (Claude Opus 5.5).
 
+The high-level and low-level designs were drafted with Claude before the build started.
+
 Used for: discussing the design, writing the code, tests and documents from that design, and
 checking the result against the provided export.
 
