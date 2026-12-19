@@ -3,12 +3,13 @@
 from html import escape
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import admin_tenant, current_tenant
 from app.db import get_session
+from app.metrics import render
 from app.models import AuditEvent, GoldenMember, IngestRun, MemberLink, Quarantine, ReviewItem, SourceVersion
 
 router = APIRouter(tags=["Admin"])
@@ -65,6 +66,13 @@ async def status(
 ) -> dict:
     """Records, members, exclusions, open questions and the latest run. No member data."""
     return await tenant_status(session, tenant_id)
+
+
+@router.get("/metrics", summary="Prometheus metrics", response_class=PlainTextResponse)
+async def metrics(session: AsyncSession = Depends(get_session)):
+    """Totals over all tenants, with no names or IDs, so it needs no key. The request counters
+    belong to one process and restart with it."""
+    return await render(session)
 
 
 @router.get("/admin", summary="The same counts as a web page", response_class=HTMLResponse)

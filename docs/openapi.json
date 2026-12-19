@@ -123,6 +123,130 @@
         ]
       }
     },
+    "/v1/ingest/runs": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Pull a full export from Corvana",
+        "description": "Starts in the background; follow it with GET /v1/ingest/runs/{run_id}. If the last pull\nfailed or its process died, this continues where it stopped.",
+        "operationId": "start_run_v1_ingest_runs_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "run_in_progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "source_not_configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ingest/claims": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Push recent claims",
+        "description": "Stored once each, as evidence only. Claims do not close care gaps yet, because no mapping\nfrom claim code to measure has been confirmed.",
+        "operationId": "ingest_claims_v1_ingest_claims_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimsFeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimsResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/ingest/runs/{run_id}": {
       "get": {
         "tags": [
@@ -596,6 +720,93 @@
             }
           }
         }
+      }
+    },
+    "/v1/outcomes": {
+      "post": {
+        "tags": [
+          "Worklist"
+        ],
+        "summary": "Report a call",
+        "description": "Updates the member's last contact, and so their place on the worklist, if this call is newer\nthan what the vendor sent. Never changes consent.",
+        "operationId": "report_outcome_v1_outcomes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already reported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "outcome_id_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/v1/review-items": {
@@ -1099,6 +1310,48 @@
         ]
       }
     },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Prometheus metrics",
+        "description": "Totals over all tenants, with no names or IDs, so it needs no key. The request counters\nbelong to one process and restart with it.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "validation_failed",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin": {
       "get": {
         "tags": [
@@ -1174,6 +1427,53 @@
           "golden_ids"
         ],
         "title": "ActionResult"
+      },
+      "ClaimsFeed": {
+        "properties": {
+          "data": {
+            "items": {},
+            "type": "array",
+            "title": "Data",
+            "description": "Vendor claims, unchanged. A claim without an mbr_id is rejected.",
+            "examples": [
+              [
+                {
+                  "code": "X-LAB",
+                  "mbr_id": "T-1",
+                  "service_date": "2026-02-01"
+                }
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ClaimsFeed"
+      },
+      "ClaimsResult": {
+        "properties": {
+          "seen": {
+            "type": "integer",
+            "title": "Seen"
+          },
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seen",
+          "new",
+          "rejected"
+        ],
+        "title": "ClaimsResult"
       },
       "Decision": {
         "properties": {
@@ -1918,6 +2218,75 @@
           "next_cursor"
         ],
         "title": "MemberList"
+      },
+      "OutcomeReport": {
+        "properties": {
+          "outcome_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Outcome Id",
+            "description": "You choose it, one per call. Reuse it when retrying."
+          },
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "reached",
+              "no_answer",
+              "voicemail",
+              "wrong_number"
+            ],
+            "title": "Outcome"
+          },
+          "contacted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Contacted At",
+            "description": "With a timezone, and not in the future.",
+            "examples": [
+              "2026-03-02T14:30:00-05:00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome_id",
+          "golden_id",
+          "outcome",
+          "contacted_at"
+        ],
+        "title": "OutcomeReport"
+      },
+      "OutcomeResult": {
+        "properties": {
+          "outcome_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Outcome Id"
+          },
+          "golden_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Golden Id",
+            "description": "The member's current ID."
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "false: we already had this report and changed nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome_id",
+          "golden_id",
+          "created"
+        ],
+        "title": "OutcomeResult"
       },
       "PageResult": {
         "properties": {

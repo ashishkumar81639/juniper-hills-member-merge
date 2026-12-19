@@ -11,6 +11,7 @@ os.environ |= {
     "CORVANA_BASE_URL": "https://corvana.test/v1",
     "CORVANA_TOKEN": "test-token",
     "RATE_LIMIT_RPS": "1000",
+    "RETRY_BASE_SECONDS": "0",
 }
 
 import asyncpg  # noqa: E402

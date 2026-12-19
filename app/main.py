@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import admin, health, ingest, members, review
+from app import mock_corvana
+from app.api import admin, health, ingest, members, outcomes, review
 from app.api.schemas import errors
 from app.config import get_settings
 from app.db import get_engine
 from app.errors import install_error_handlers
+from app.ingest.pull import stop_pulls
 from app.logging import configure_logging
 from app.middleware import RequestMiddleware
 from app.schema import prepare_database
@@ -29,6 +31,7 @@ All examples are invented.
 async def lifespan(app: FastAPI):
     await prepare_database()
     yield
+    await stop_pulls()
     await get_engine().dispose()
 
 
@@ -41,8 +44,10 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestMiddleware, max_body_bytes=settings.max_body_bytes)
     install_error_handlers(app)
     app.include_router(health.router)
-    for module in (ingest, members, review, admin):
+    for module in (ingest, members, outcomes, review, admin):
         app.include_router(module.router, responses=errors(e401="unauthorized", e422="validation_failed"))
+    if settings.mock_corvana:
+        app.include_router(mock_corvana.router)
     return app
 
 

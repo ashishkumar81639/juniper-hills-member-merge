@@ -4,11 +4,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.schemas import PageResult, Run, errors
+from app.api.schemas import ClaimsFeed, ClaimsResult, PageResult, Run, errors
 from app.auth import current_tenant
 from app.db import get_session
 from app.errors import ApiError
+from app.ingest.claims import store_claims
 from app.ingest.pipeline import ExportPage
+from app.ingest.pull import start_pull
 from app.ingest.runs import push_page
 from app.models import IngestPage, IngestRun
 
@@ -38,6 +40,28 @@ async def ingest_page(
             "quarantined": landed.quarantined,
         },
     }
+
+
+@router.post(
+    "/runs",
+    summary="Pull a full export from Corvana",
+    status_code=202,
+    response_model=Run,
+    responses=errors(e409="run_in_progress", e503="source_not_configured"),
+)
+async def start_run(tenant_id: str = Depends(current_tenant), session: AsyncSession = Depends(get_session)):
+    """Starts in the background; follow it with GET /v1/ingest/runs/{run_id}. If the last pull
+    failed or its process died, this continues where it stopped."""
+    return await run_view(session, await start_pull(session, tenant_id))
+
+
+@router.post("/claims", summary="Push recent claims", response_model=ClaimsResult)
+async def ingest_claims(
+    feed: ClaimsFeed, tenant_id: str = Depends(current_tenant), session: AsyncSession = Depends(get_session)
+):
+    """Stored once each, as evidence only. Claims do not close care gaps yet, because no mapping
+    from claim code to measure has been confirmed."""
+    return await store_claims(session, tenant_id, feed.data)
 
 
 @router.get(

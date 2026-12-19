@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,9 +23,16 @@ class Settings(BaseSettings):
 
     corvana_base_url: str = ""
     corvana_token: str = ""
-    rate_limit_rps: float = 2.5
+    rate_limit_rps: float = 2.5  # the vendor allows 3
+    retry_base_seconds: float = 0.5
     mock_corvana: bool = False
     port: int = 8000
+
+    @model_validator(mode="after")
+    def mock_is_the_default_source(self):
+        if self.mock_corvana and not self.corvana_base_url:
+            self.corvana_base_url = f"http://127.0.0.1:{self.port}/mock/corvana/v1"
+        return self
 
     @field_validator("database_url")
     @classmethod

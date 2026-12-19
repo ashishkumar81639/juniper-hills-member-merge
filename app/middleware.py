@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from app.errors import error_response
 from app.logging import log
+from app.metrics import observe
 
 SAFE_REQUEST_ID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
@@ -46,15 +47,18 @@ class RequestMiddleware:
                 await response(scope, receive, tracked_send)
         finally:
             # The route template ("/v1/members/{golden_id}"), never the real path or query.
+            route = getattr(scope.get("route"), "path", "unmatched")
+            duration = time.perf_counter() - started
+            observe(scope["method"], route, status or 0, duration)
             log.info(
                 "request",
                 extra={
                     "request_id": request_id,
                     "tenant_id": state.get("tenant_id"),
                     "method": scope["method"],
-                    "route": getattr(scope.get("route"), "path", "unmatched"),
+                    "route": route,
                     "status": status,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "duration_ms": round(duration * 1000, 1),
                 },
             )
 

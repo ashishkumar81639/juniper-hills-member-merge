@@ -13,7 +13,7 @@ def test_every_route_is_documented_and_every_data_route_shows_its_lock():
         for route in methods.values():
             assert route["summary"] and route["tags"], path
             assert route.get("description"), path
-            assert ("security" in route) == (path not in ("/healthz", "/readyz")), path
+            assert ("security" in route) == (path not in ("/healthz", "/readyz", "/metrics")), path
         # Only opaque IDs and staff names may appear in a path.
         allowed = {"golden_id", "run_id", "item_id", "quarantine_id", "care_manager"}
         assert set(re.findall(r"{(\w+)}", path)) <= allowed

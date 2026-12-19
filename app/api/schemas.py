@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 # --- Errors ---
 
@@ -40,6 +40,19 @@ class PageResult(BaseModel):
     run_status: str = Field(description="running until every page of the export has arrived.")
     page: int
     records: RecordCounts
+
+
+class ClaimsFeed(BaseModel):
+    data: list[Any] = Field(
+        description="Vendor claims, unchanged. A claim without an mbr_id is rejected.",
+        examples=[[{"mbr_id": "T-1", "code": "X-LAB", "service_date": "2026-02-01"}]],
+    )
+
+
+class ClaimsResult(BaseModel):
+    seen: int
+    new: int
+    rejected: int
 
 
 class Run(BaseModel):
@@ -137,6 +150,24 @@ class HistoryEvent(BaseModel):
 class History(BaseModel):
     golden_id: UUID
     events: list[HistoryEvent]
+
+
+# --- Call outcomes ---
+
+
+class OutcomeReport(BaseModel):
+    outcome_id: UUID = Field(description="You choose it, one per call. Reuse it when retrying.")
+    golden_id: UUID
+    outcome: Literal["reached", "no_answer", "voicemail", "wrong_number"]
+    contacted_at: AwareDatetime = Field(
+        description="With a timezone, and not in the future.", examples=["2026-03-02T14:30:00-05:00"]
+    )
+
+
+class OutcomeResult(BaseModel):
+    outcome_id: UUID
+    golden_id: UUID = Field(description="The member's current ID.")
+    created: bool = Field(description="false: we already had this report and changed nothing.")
 
 
 # --- Review ---

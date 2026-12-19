@@ -37,7 +37,7 @@ async def test_every_data_route_needs_a_key(anonymous):
 
     checked = 0
     for path, methods in app.openapi()["paths"].items():
-        if path in ("/healthz", "/readyz"):
+        if path in ("/healthz", "/readyz", "/metrics"):
             continue
         url = path.replace("{care_manager}", "x")
         for name in ("golden_id", "run_id", "item_id", "quarantine_id"):

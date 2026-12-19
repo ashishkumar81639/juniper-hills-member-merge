@@ -1,0 +1,123 @@
+"""The live pull against a fake Corvana (respx intercepts the HTTP calls)."""
+
+import asyncio
+import time
+
+import httpx
+import pytest
+import respx
+from sqlalchemy import text
+
+from app.config import get_settings
+from app.ingest import pull
+from app.ingest.sources import HttpPageSource
+from app.mock_corvana import MEMBERS
+from tests.factory import DAY2, page, raw
+from tests.integration.test_members import lookup
+
+URL = "https://corvana.test/v1/members"
+
+
+def people(*ids):
+    return [raw(i, birth_year=1940 + n, phone=f"555-040-000{n}") for n, i in enumerate(ids)]
+
+
+@pytest.fixture
+def corvana():
+    with respx.mock(assert_all_called=False) as router:
+        yield router
+
+
+async def pull_now(api) -> dict:
+    response = await api.post("/v1/ingest/runs")
+    assert response.status_code == 202, response.text
+    await asyncio.gather(*pull._tasks)
+    return (await api.get(f"/v1/ingest/runs/{response.json()['run_id']}")).json()
+
+
+def serve(corvana, *pages):
+    for number, answers in enumerate(pages, start=1):
+        answers = answers if isinstance(answers, list) else [answers]
+        replies = [a if isinstance(a, httpx.Response) else httpx.Response(200, json=a) for a in answers]
+        corvana.get(URL, params={"page": number}).mock(side_effect=replies + [replies[-1]] * 10)
+
+
+async def test_pull_reads_every_page_and_survives_429_and_500(api, corvana):
+    a, b = people("A", "B")
+    busy = httpx.Response(429, headers={"Retry-After": "0"})
+    serve(corvana, [busy, page(a, page=1, total=2)], [httpx.Response(503), page(b, page=2, total=2)])
+    run = await pull_now(api)
+    assert (run["status"], run["pages_stored"], run["records_with_id"]) == ("complete", 2, 2)
+    assert corvana.calls.last.request.headers["Authorization"] == "Bearer test-token"
+
+
+async def test_failed_pull_resumes_at_the_missing_page(api, corvana):
+    a, b = people("A", "B")
+    first = corvana.get(URL, params={"page": 1}).respond(json=page(a, page=1, total=2))
+    second = corvana.get(URL, params={"page": 2}).respond(401)
+    failed = await pull_now(api)
+    assert (failed["status"], failed["error_code"], failed["pages_stored"]) == (
+        "failed",
+        "source_http_401",
+        1,
+    )
+    assert second.call_count == 1  # no point in repeating a 401
+
+    second.respond(json=page(b, page=2, total=2))
+    resumed = await pull_now(api)
+    assert resumed["run_id"] == failed["run_id"]
+    assert resumed["status"] == "complete"
+    assert first.call_count == 1
+
+
+async def test_records_that_moved_are_read_again(api, corvana):
+    """B moved from page 1 to page 2 while we read, which pushed C off what we saw."""
+    a, b, c = people("A", "B", "C")
+    serve(
+        corvana,
+        [page(a, b, page=1, total=2), page(a, page=1, total=2)],
+        [page(b, page=2, total=2), page(b, c, page=2, total=2)],
+    )
+    run = await pull_now(api)
+    assert (run["status"], run["problems"], run["records_with_id"]) == ("complete", [], 3)
+    assert (await lookup(api, "C")).status_code == 200
+
+
+async def test_export_that_never_settles_is_reported(api, corvana):
+    a, b = people("A", "B")
+    serve(corvana, page(a, page=1, total=2), page(b, page=2, total=2, snapshot=DAY2))
+    run = await pull_now(api)
+    assert (run["status"], run["problems"]) == ("inconsistent", ["mixed_export"])
+
+
+async def test_only_one_pull_at_a_time_but_a_dead_one_is_taken_over(api, corvana, session):
+    serve(corvana, page(*people("A")))
+    start = "INSERT INTO ingest_runs (run_id, tenant_id, source_system, mode, status, problems, heartbeat_at)"
+    values = " VALUES (gen_random_uuid(), 'tenant-a', 'corvana', 'pull', 'running', '{}', now())"
+    await session.execute(text(start + values))
+    await session.commit()
+    assert (await api.post("/v1/ingest/runs")).json()["error"]["code"] == "run_in_progress"
+
+    await session.execute(text("UPDATE ingest_runs SET heartbeat_at = now() - interval '6 minutes'"))
+    await session.commit()
+    assert (await pull_now(api))["status"] == "complete"
+
+
+async def test_page_that_is_not_an_export_fails_safely(api, corvana):
+    corvana.get(URL).respond(text="<html>")
+    assert (await pull_now(api))["error_code"] == "source_invalid_page"
+
+
+async def test_requests_are_paced(corvana):
+    serve(corvana, page(*people("A")))
+    async with httpx.AsyncClient() as client:
+        source = HttpPageSource(client, "https://corvana.test/v1", "t", rps=20, retry_base=0)
+        started = time.monotonic()
+        for _ in range(4):
+            await source.fetch(1)
+    assert time.monotonic() - started >= 0.15
+
+
+def test_mock_people_are_synthetic():
+    assert all(m["mbr_id"].startswith("MOCK-") and m["phone"].startswith("555-030-") for m in MEMBERS)
+    assert get_settings().mock_corvana is False  # off unless asked for
