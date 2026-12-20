@@ -4,6 +4,7 @@ metadata:
   name: member-merge
 data:
   # DAILY_PULL_UTC is left out: here the CronJob starts the pull.
+  ACCEPTED_SCHEMA_VERSIONS: '["v1","v2"]' # at the v1 cutover: '["v2"]'
   LOG_LEVEL: INFO
   RATE_LIMIT_RPS: "2.5"
   BLOCK_CAP: "50"

@@ -100,6 +100,8 @@ async def _read_export(source: HttpPageSource, tenant_id: str, run_id: UUID, sta
         async with new_session() as session:  # one transaction per page: a crash loses nothing
             await lock_tenant(session, tenant_id)
             run = await session.get_one(IngestRun, run_id)
+            if not page.dated:  # every page of one pull must get the same date
+                page.snapshot_date = run.started_at.astimezone(UTC).date()
             await store_page(session, run, page)
             await session.commit()
         number = following
@@ -111,7 +113,7 @@ async def _finish(tenant_id: str, run_id: UUID, last_try: bool) -> bool:
         run = await session.get_one(IngestRun, run_id)
         await drop_extra_pages(session, run)
         await settle(session, run)
-        done = last_try or not run.problems
+        done = last_try or run.status == "complete"
         if not done:
             run.status, run.finished_at = "running", None
         elif run.status == "running":  # pages are still missing, and nothing more will come

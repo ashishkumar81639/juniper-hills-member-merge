@@ -6,6 +6,8 @@ from functools import lru_cache
 from pydantic import BaseModel, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.ingest.adapters import ADAPTERS
+
 
 class VendorSource(BaseModel):
     base_url: str
@@ -30,6 +32,8 @@ class Settings(BaseSettings):
     # JSON {tenant_id: {"base_url": ..., "token": ...}}. Secret. Each tenant pulls only from its own
     # vendor account, so one tenant's export can never land in another.
     vendor_sources: dict[str, VendorSource] = {}
+    # Vendor formats we accept now. At the v1 cutover set it to ["v2"]. Stored records are not affected.
+    accepted_schema_versions: list[str] = ["v1", "v2"]
     daily_pull_utc: time | None = None  # "10:00". Empty: no schedule, start pulls through the API
     session_hours: float = 8
     rate_limit_rps: float = 2.5  # the vendor allows 3
@@ -44,6 +48,14 @@ class Settings(BaseSettings):
             url = f"http://127.0.0.1:{self.port}/mock/corvana/v1"
             self.vendor_sources = self.vendor_sources | {self.mock_tenant: VendorSource(base_url=url)}
         return self
+
+    @field_validator("accepted_schema_versions")
+    @classmethod
+    def only_versions_we_can_read(cls, versions: list[str]) -> list[str]:
+        """A typo must stop the start, not quietly quarantine the whole feed."""
+        if not versions or set(versions) - ADAPTERS.keys():
+            raise ValueError(f"choose one or more of {sorted(ADAPTERS)}")
+        return versions
 
     @field_validator("database_url")
     @classmethod

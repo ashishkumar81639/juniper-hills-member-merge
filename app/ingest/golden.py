@@ -20,6 +20,7 @@ from app.domain.matching import Pair, resolve
 from app.domain.priority import priority
 from app.domain.survivorship import build_golden, build_record
 from app.domain.types import Golden, Member, Outcome, Record, Version
+from app.ingest.adapters import source_time, version_rank
 from app.models import (
     AuditEvent,
     ContactOutcome,
@@ -31,6 +32,9 @@ from app.models import (
     SourceVersion,
     VersionOverride,
 )
+
+RETIRED = "retired_schema_version"  # readable, but no longer accepted
+RETIRED_OPT_OUT = "retired_schema_version_opt_out"  # same, and it said "don't call": holds the member
 
 
 def is_any(column, values):
@@ -146,6 +150,9 @@ def _version(r: SourceVersion) -> Version:
         first_seen_snapshot=r.first_seen_snapshot,
         last_seen_snapshot=r.last_seen_snapshot,
         flags=tuple(r.flags),
+        # Read from the raw record, so versions stored before this rule need no migration.
+        source_time=source_time(r.schema_version, r.raw),
+        version_rank=version_rank(r.schema_version),
     )
 
 
@@ -205,11 +212,13 @@ async def _outcomes(session, tenant_id: str, keys: set[str]) -> dict[str, list[O
 
 
 async def _quarantined(session, tenant_id: str, keys: set[str]) -> set[str]:
-    """The rejected record may have said "revoked" or "deceased", so its member is held."""
+    """The rejected record may have said "revoked" or "deceased", so its member is held. A record in a
+    retired format was readable and said neither, so it must not empty the call list."""
     rows = await session.scalars(
         select(Quarantine.record_key).where(
             Quarantine.tenant_id == tenant_id,
             Quarantine.status == "open",
+            Quarantine.reason != RETIRED,
             is_any(Quarantine.record_key, keys),
         )
     )

@@ -7,15 +7,17 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
+from app.domain.eligibility import must_never_be_called
 from app.domain.matching import block_keys
-from app.domain.validate import Rejected, record_id
-from app.ingest.adapters import adapt
-from app.ingest.golden import is_any, member_to_json, rebuild_people
+from app.domain.validate import Rejected
+from app.ingest.adapters import adapt, find_record_id, source_time, version_name, version_of
+from app.ingest.golden import RETIRED, RETIRED_OPT_OUT, is_any, member_to_json, rebuild_people
 from app.models import Quarantine, SourceVersion
 
 SOURCE = "corvana"
@@ -29,7 +31,8 @@ class ExportPage(BaseModel):
     page: int = Field(ge=1)
     total_pages: int = Field(ge=1, le=1_000_000)
     next_page: str | None = None
-    schema_version: str = Field("v1", description="An unknown version is quarantined, not guessed.")
+    schema_version: str = Field("v1", description="For records that don't state their own version.")
+    dated: bool = Field(True, description="Set by us: did the vendor send a snapshot_date?")
     data: list[Any] = Field(
         description="Vendor records, unchanged.",
         examples=[
@@ -54,6 +57,29 @@ class ExportPage(BaseModel):
         ],
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def read_either_envelope(cls, raw: Any) -> Any:
+        """The overlap export has records/total, and neither an export date nor a next page."""
+        if not isinstance(raw, dict):
+            return raw
+        page = raw | {"dated": raw.get("snapshot_date") is not None}
+        if page.get("schema_version") is not None:
+            page["schema_version"] = version_name(page["schema_version"])
+        else:
+            page.pop("schema_version", None)
+        if "data" in page or not isinstance(page.get("records"), list):
+            return page
+        page["data"] = page["records"]
+        total, size, number = page.get("total"), page.get("page_size"), page.get("page")
+        if "total_pages" not in page and type(total) is int and type(size) is int and size > 0:
+            page["total_pages"] = max(1, math.ceil(total / size))
+        if "next_page" not in page and type(number) is int and number < page.get("total_pages", 0):
+            page["next_page"] = f"?page={number + 1}"
+        if not page["dated"]:
+            page["snapshot_date"] = newest_source_date(page["data"])
+        return page
+
     @field_validator("snapshot_date")
     @classmethod
     def not_in_the_future(cls, value: date) -> date:
@@ -61,6 +87,13 @@ class ExportPage(BaseModel):
         if value > datetime.now(UTC).date() + timedelta(days=1):
             raise ValueError("snapshot_date is in the future")
         return value
+
+
+def newest_source_date(records: list[Any]) -> date:
+    """The export date of a page that doesn't state one. A far-future typo is ignored."""
+    now = datetime.now(UTC)
+    times = [source_time(version_of(raw, "v1"), raw) for raw in records]
+    return max((t for t in times if t and t <= now + timedelta(days=1)), default=now).date()
 
 
 @dataclass
@@ -92,16 +125,18 @@ def storable(value: Any) -> Any:
 
 
 async def land_records(
-    session: AsyncSession, tenant_id: str, schema_version: str, snapshot: date, raw_records: list[Any]
+    session: AsyncSession, tenant_id: str, page_version: str, snapshot: date, raw_records: list[Any]
 ) -> Landed:
     """Store each distinct record content once, then recompute the people it touches.
     Caller holds the tenant lock and commits."""
+    accepted = get_settings().accepted_schema_versions
     result = Landed(seen=len(raw_records))
     good: dict[tuple[str, str], dict] = {}
     bad: dict[str, dict] = {}
     for raw in map(storable, raw_records):
         raw_hash = content_hash(raw)
-        mbr_id = record_id(raw)
+        schema_version = version_of(raw, page_version)
+        mbr_id = find_record_id(raw)
         key = f"{SOURCE}:{mbr_id}" if mbr_id else None
         if key:
             result.record_keys.append(key)
@@ -113,7 +148,9 @@ async def land_records(
             "raw": raw,
         }
         try:
-            member, flags = adapt(SOURCE, schema_version, raw)
+            member, flags = adapt(schema_version, raw)
+            if schema_version not in accepted:
+                raise Rejected(RETIRED_OPT_OUT if must_never_be_called(member) else RETIRED)
         except Rejected as rejected:
             result.quarantined += 1
             bad[raw_hash] = common | {"snapshot_date": snapshot, "reason": rejected.reason}

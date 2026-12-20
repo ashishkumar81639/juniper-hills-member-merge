@@ -64,6 +64,19 @@ rate limit.
 `POST /v1/ingest/pages` is a fallback for loading a file by hand, and uses the same code. It is left out
 of `/docs` so that nobody loads the example by accident.
 
+## Vendor formats: v1 and v2
+
+Each record states its own version, so one page can mix both. An adapter (`app/ingest/adapters.py`)
+translates each format into our own `Member`; validation, matching and the worklist never see the
+vendor's format.
+
+**Cutover.** Set `ACCEPTED_SCHEMA_VERSIONS=["v2"]` and restart. Stored records are not affected. A late v1
+record is quarantined, and holds its member only if it said revoked or deceased.
+
+**Rollback.** Set it back to `["v1","v2"]`, restart, and call `POST /v1/quarantine/replay` until no
+`retired_schema_version` records are left. Don't roll back the code: the older version can't read this feed
+and does not keep disenrolled people off the list.
+
 ## Who can do what
 
 | Caller | Signs in with | Can do |
@@ -143,15 +156,17 @@ First names fit when they are equal, one starts with the other (3+ letters), or 
 nickname pair. A group merges only if *every* pair in it fits: "Jon" fits both Jonathan and Jonas, so
 those three are not merged. Human answers always win and survive later exports.
 
-**Which value wins?** The newest contact time, compared in UTC. Exceptions, on purpose:
+**Which value wins?** The latest vendor timestamp (`source_updated_at` in v2, `extracted_at` in v1); v2 wins a
+tie. Records without one (the first exports) count as older, and compare by contact time in UTC.
+Exceptions, on purpose:
 
 | Field | Rule |
 |---|---|
-| Consent | `revoked` in any of the person's records wins. `unknown` means not asked, so it never blocks |
+| Consent | A withdrawal sticks: `revoked` in any version of any of the person's records wins, even over a later `granted`. `unknown` means not asked, so it never blocks |
 | Deceased | One valid report is enough, even if a later one disagrees (flagged) |
-| Open gaps | All gaps from the newest export, because gaps are "as of" the export date |
+| Open gaps | All gaps from the newest export, because gaps are "as of" the export date. A record missing from a feed with vendor timestamps keeps its gaps |
 
-**Who is on a worklist?** Not: revoked, deceased, pending, on hold, possibly the
+**Who is on a worklist?** Not: revoked, deceased, pending, disenrolled, on hold, possibly the
 same person as someone revoked or deceased, or without an open CBP, EED or
 BCS-E gap. Order: wrong numbers last, then higher risk, more gaps, longest since contact (never
 contacted first).
@@ -179,11 +194,14 @@ from a fixed list of fields and use route templates, not URLs. Errors name field
 
 ## Assumptions to confirm
 
-1. An export is a full snapshot. Someone missing from a newer one is flagged, not deleted.
-2. Consent revoked in one record and granted in another means do not call, until Compliance says otherwise.
+1. An export with a `snapshot_date` is a full snapshot: someone missing from a newer one is flagged, not
+   deleted. One without it may hold only changes, so nobody is flagged.
+2. A page without a `snapshot_date` gets the day of the pull, or, loaded by hand, its latest vendor timestamp.
 3. Pending members are not called.
-4. A page without `schema_version` is v1. An unknown version is quarantined.
-5. A time without a timezone is not used for ordering.
+4. A record without `schema_version` is v1. An unknown version is quarantined.
+5. An ID that now describes a different person stays on hold until a reviewer accepts the change.
+6. `left_voicemail`, which the v2 changelog does not list, means `voicemail`.
+7. A time without a timezone is not used for ordering.
 
 ## Cut, and known limits
 

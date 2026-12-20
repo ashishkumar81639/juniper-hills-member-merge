@@ -11,13 +11,13 @@ from app.domain.types import Golden, Outcome, Record, Version
 NEVER = datetime.min.replace(tzinfo=UTC)
 
 
-def _by_event(v: Version):
-    # Event time first; export date breaks ties. If both tie, "revoked" wins, then the hash.
-    return (v.event_time or NEVER, v.last_seen_snapshot, v.member.outreach_consent == "revoked", v.raw_hash)
+def _by_freshness(v: Version):
+    # Freshness first; export date breaks ties. If both tie, "revoked" wins, then the hash.
+    return (v.freshness, v.last_seen_snapshot, v.member.outreach_consent == "revoked", v.raw_hash)
 
 
 def _by_export(v: Version):
-    return (v.last_seen_snapshot, v.event_time or NEVER, v.member.outreach_consent == "revoked", v.raw_hash)
+    return (v.last_seen_snapshot, v.freshness, v.member.outreach_consent == "revoked", v.raw_hash)
 
 
 def _looks_like_someone_else(before: Version, after: Version) -> bool:
@@ -45,7 +45,7 @@ def build_record(versions: list[Version], accepted: frozenset[str] = frozenset()
     good = good[start:]
     return Record(
         key=good[0].record_key,
-        current=max(good, key=_by_event),
+        current=max(good, key=_by_freshness),
         latest=max(good, key=_by_export),
         versions=tuple(good),
         disputed=tuple(disputed),
@@ -55,7 +55,7 @@ def build_record(versions: list[Version], accepted: frozenset[str] = frozenset()
 def build_golden(records: list[Record], outcomes: list[Outcome] = ()) -> Golden:
     # Newest first; a full tie goes to the lowest record key.
     ranked = sorted(records, key=lambda r: r.key)
-    ranked.sort(key=lambda r: (r.current.event_time or NEVER, r.current.last_seen_snapshot), reverse=True)
+    ranked.sort(key=lambda r: (r.current.freshness, r.current.last_seen_snapshot), reverse=True)
     newest = ranked[0]
     flags = {f for r in records for f in r.current.flags}
     lineage: dict[str, dict] = {}
@@ -69,11 +69,17 @@ def build_golden(records: list[Record], outcomes: list[Outcome] = ()) -> Golden:
         source = next((r for r in ranked if getattr(r.current.member, field) is not None), newest)
         return take(field, source, "newest_known")
 
-    # Consent: revoked anywhere blocks contact. The latest export also counts, in case it
-    # withdrew consent without a new contact time.
+    # Consent: a withdrawal sticks (Compliance rule). Revoked in any version of any of the person's
+    # records blocks contact, and a later "granted" does not undo it, whichever is newer.
     consents = {v.member.outreach_consent: r for r in reversed(ranked) for v in (r.current, r.latest)}
+    withdrawn = [r for r in ranked if any(v.member.outreach_consent == "revoked" for v in r.versions)]
+    if withdrawn:
+        consents["revoked"] = withdrawn[0]
     consent = next(c for c in ("revoked", "granted", "unknown") if c in consents)
-    lineage["outreach_consent"] = {"record": consents[consent].key, "rule": "strictest"}
+    lineage["outreach_consent"] = {
+        "record": consents[consent].key,
+        "rule": "withdrawal_sticks" if withdrawn else "strictest",
+    }
     if {"revoked", "granted"} <= consents.keys():
         flags.add("consent_conflict")
 
@@ -90,7 +96,9 @@ def build_golden(records: list[Record], outcomes: list[Outcome] = ()) -> Golden:
     # Gaps are "as of snapshot_date", so they follow the export date, not the contact time.
     snapshot = max(r.latest.last_seen_snapshot for r in records)
     gaps: set[str] = set()
-    gap_records = [r for r in ranked if r.latest.last_seen_snapshot == snapshot]
+    # A feed with source timestamps may hold only what changed, so a record missing from it keeps its gaps.
+    full = [r.latest.last_seen_snapshot for r in records if r.latest.source_time is None]
+    gap_records = [r for r in ranked if r.latest.source_time or r.latest.last_seen_snapshot == max(full)]
     for r in gap_records:
         known = [v for v in sorted(r.versions, key=_by_export) if v.member.open_gaps is not None]
         if r.latest.member.open_gaps is None:

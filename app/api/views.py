@@ -9,14 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api import schemas
 from app.domain.priority import priority_reasons
 from app.errors import ApiError
+from app.ingest.runs import UNDATED
 from app.models import AuditEvent, GoldenMember, IngestRun, MemberLink
 
 
 async def newest_export(session: AsyncSession, tenant_id: str) -> date | None:
-    """Date of the newest export that arrived completely."""
+    """Date of the newest full export that arrived completely."""
     return await session.scalar(
         select(func.max(IngestRun.snapshot_date)).where(
-            IngestRun.tenant_id == tenant_id, IngestRun.status == "complete"
+            IngestRun.tenant_id == tenant_id,
+            IngestRun.status == "complete",
+            ~IngestRun.problems.contains([UNDATED]),
         )
     )
 

@@ -21,8 +21,8 @@ class Rejected(Exception):
         self.reason = reason
 
 
-def record_id(raw: Any) -> str | None:
-    value = raw.get("mbr_id") if isinstance(raw, dict) else None
+def record_id(raw: Any, field: str = "mbr_id") -> str | None:
+    value = raw.get(field) if isinstance(raw, dict) else None
     return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= 100 else None
 
 
@@ -58,6 +58,7 @@ def validate(raw: Any) -> tuple[Member, tuple[str, ...]]:
         flags.add("invalid:phone")
         phone = None
 
+    language = optional("preferred_language")
     care_manager = optional("care_manager")
     if care_manager is None:
         flags.add("missing:care_manager")  # would otherwise silently be on nobody's list
@@ -89,7 +90,7 @@ def validate(raw: Any) -> tuple[Member, tuple[str, ...]]:
         enrollment_status=raw["enrollment_status"],
         sex=optional("sex", {"M", "F", "X"}),
         phone=phone,
-        preferred_language=optional("preferred_language"),
+        preferred_language=rules.LANGUAGE_CODES.get(language, language),
         care_manager=care_manager,
         risk_level=optional("risk_level", rules.RISK_RANK),
         open_gaps=gaps,

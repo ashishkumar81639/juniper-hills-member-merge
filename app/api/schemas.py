@@ -87,7 +87,9 @@ class Run(BaseModel):
     records_with_id: int
     records_quarantined: int
     problems: list[str] = Field(
-        description="missing_pages, mixed_export or records_moved_between_pages.", examples=[[]]
+        description="missing_pages, mixed_export or records_moved_between_pages. "
+        "undated_export is only a note: the vendor sent no export date.",
+        examples=[[]],
     )
     error_code: str | None = Field(description="Why a pull failed. Starting it again resumes it.")
     started_at: datetime
@@ -115,10 +117,10 @@ class Member(BaseModel):
     outreach_consent: str = Field(
         description="revoked: do not contact. unknown: not asked yet, which is not an opt-out."
     )
-    enrollment_status: str = Field(description="active, pending or deceased.")
+    enrollment_status: str = Field(description="active, pending, disenrolled or deceased.")
     contactable: bool = Field(description="false: this person must not be called.")
     exclusion_reasons: list[str] = Field(
-        description="Why not: revoked, deceased, pending, on_hold (bad or disputed data), "
+        description="Why not: revoked, deceased, pending, disenrolled, on_hold (bad or disputed data), "
         "possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
         examples=[[]],
     )
@@ -158,7 +160,10 @@ class Worklist(BaseModel):
 
 class LookupRequest(BaseModel):
     source_record_id: str = Field(
-        min_length=1, max_length=100, description="The vendor's mbr_id.", examples=["T-1"]
+        min_length=1,
+        max_length=100,
+        description="The vendor's mbr_id (v1) or member_key (v2).",
+        examples=["T-1"],
     )
 
 

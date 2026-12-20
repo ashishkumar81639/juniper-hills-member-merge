@@ -21,10 +21,10 @@ def test_newest_event_time_wins_even_if_it_arrived_first():
         assert golden(build_record(order)).risk_level == "Low"
 
 
-def test_consent_given_again_is_honoured_when_content_is_identical_to_an_old_version():
+def test_withdrawn_consent_sticks_even_when_a_later_export_says_granted():
     granted = version(first=DAY1, last=DAY3)  # exported on day 1 and again on day 3
     revoked = version(first=DAY2, outreach_consent="revoked")
-    assert golden(build_record([granted, revoked])).outreach_consent == "granted"
+    assert golden(build_record([granted, revoked])).outreach_consent == "revoked"
 
 
 def test_revoked_in_the_newest_export_counts_even_with_an_older_contact_time():

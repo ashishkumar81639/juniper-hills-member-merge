@@ -81,7 +81,8 @@ table is needed, and a full rebuild gives the same IDs.
 
 ## Which value wins
 
-1. Within one source record: newest contact time, then newest export, then "revoked", then the hash.
+1. Within one source record: latest vendor timestamp, then v2 over v1, then newest contact time, then
+   newest export, then "revoked", then the hash.
    Arrival time is never used, because it would make the result depend on page order.
 2. Across a person's records: the newest record wins, except consent (strictest), deceased (sticky)
    and gaps (all from the newest export).

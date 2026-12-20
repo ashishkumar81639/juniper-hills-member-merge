@@ -11,6 +11,10 @@ from app.ingest.pipeline import SOURCE, ExportPage, Landed, land_records
 from app.logging import log
 from app.models import IngestPage, IngestRun
 
+# Not a problem, but worth knowing: the vendor gave no export date, so we can't assume the export is a
+# full snapshot, and nobody is flagged as absent because of it.
+UNDATED = "undated_export"
+
 
 async def push_page(session: AsyncSession, tenant_id: str, page: ExportPage) -> tuple[IngestRun, Landed]:
     """Pushed pages of one export date share one run, so sending a page again changes nothing."""
@@ -51,6 +55,8 @@ async def store_page(session: AsyncSession, run: IngestRun, page: ExportPage) ->
     row.times_read += 1
     row.read_at = run.heartbeat_at = datetime.now(UTC)
     run.snapshot_date, run.pages_expected = page.snapshot_date, page.total_pages
+    if not page.dated and UNDATED not in run.problems:
+        run.problems = [*run.problems, UNDATED]
     await session.flush()
     log.info(
         "page_stored",
@@ -69,11 +75,12 @@ async def store_page(session: AsyncSession, run: IngestRun, page: ExportPage) ->
 
 async def settle(session: AsyncSession, run: IngestRun) -> None:
     """Set the run's status from the pages we hold."""
-    run.problems = await find_problems(session, run)
-    if "missing_pages" in run.problems:
+    problems = await find_problems(session, run)
+    run.problems = problems + [UNDATED] * (UNDATED in run.problems)
+    if "missing_pages" in problems:
         run.status = "running"
     else:
-        run.status = "inconsistent" if run.problems else "complete"
+        run.status = "inconsistent" if problems else "complete"
         run.finished_at = run.finished_at or datetime.now(UTC)
 
 

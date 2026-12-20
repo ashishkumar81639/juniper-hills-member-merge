@@ -1,11 +1,14 @@
 """Business constants. Changing one: bump RULES_VERSION, then run `python -m app.rebuild`."""
 
-RULES_VERSION = "1"
+RULES_VERSION = "2"
 
 CONSENT = {"granted", "revoked", "unknown"}
-ENROLLMENT = {"active", "pending", "deceased"}
+ENROLLMENT = {"active", "pending", "disenrolled", "deceased"}
 OUTCOMES = {"reached", "no_answer", "voicemail", "wrong_number"}
 MEASURES = {"CBP", "EED", "BCS-E"}
+
+# The vendor sends both names and ISO codes.
+LANGUAGE_CODES = {"English": "en", "Spanish": "es", "Vietnamese": "vi"}
 
 # Lower rank = call first. Unknown risk sorts after every known level.
 RISK_RANK = {"Very High": 0, "High": 1, "Moderate": 2, "Low": 3}

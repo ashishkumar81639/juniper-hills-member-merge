@@ -1832,7 +1832,7 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Source Record Id",
-            "description": "The vendor's mbr_id.",
+            "description": "The vendor's mbr_id (v1) or member_key (v2).",
             "examples": [
               "T-1"
             ]
@@ -2021,7 +2021,7 @@
           "enrollment_status": {
             "type": "string",
             "title": "Enrollment Status",
-            "description": "active, pending or deceased."
+            "description": "active, pending, disenrolled or deceased."
           },
           "contactable": {
             "type": "boolean",
@@ -2034,7 +2034,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, disenrolled, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]
@@ -2232,7 +2232,7 @@
           "enrollment_status": {
             "type": "string",
             "title": "Enrollment Status",
-            "description": "active, pending or deceased."
+            "description": "active, pending, disenrolled or deceased."
           },
           "contactable": {
             "type": "boolean",
@@ -2245,7 +2245,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, disenrolled, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]
@@ -2698,7 +2698,7 @@
             },
             "type": "array",
             "title": "Problems",
-            "description": "missing_pages, mixed_export or records_moved_between_pages.",
+            "description": "missing_pages, mixed_export or records_moved_between_pages. undated_export is only a note: the vendor sent no export date.",
             "examples": [
               []
             ]
@@ -2949,7 +2949,7 @@
           "enrollment_status": {
             "type": "string",
             "title": "Enrollment Status",
-            "description": "active, pending or deceased."
+            "description": "active, pending, disenrolled or deceased."
           },
           "contactable": {
             "type": "boolean",
@@ -2962,7 +2962,7 @@
             },
             "type": "array",
             "title": "Exclusion Reasons",
-            "description": "Why not: revoked, deceased, pending, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
+            "description": "Why not: revoked, deceased, pending, disenrolled, on_hold (bad or disputed data), possible_match_opted_out (may be the same person as someone revoked or deceased), no_open_gaps.",
             "examples": [
               []
             ]

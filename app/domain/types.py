@@ -33,6 +33,18 @@ class Version:
     first_seen_snapshot: date
     last_seen_snapshot: date
     flags: tuple[str, ...] = ()
+    source_time: datetime | None = None  # the vendor's own timestamp; the first exports had none
+    version_rank: int = 1  # a newer schema version wins a tie
+
+    @property
+    def freshness(self) -> tuple:
+        """Which content is newer. The vendor's timestamp decides, then the schema version. Content
+        without a timestamp is older than any with one, and falls back to contact time."""
+        never = datetime.min.replace(tzinfo=UTC)
+        end_of_export_day = datetime.combine(self.last_seen_snapshot, time.max, UTC)
+        stamp = min(self.source_time, end_of_export_day) if self.source_time else never
+        rank = self.version_rank if self.source_time else 0
+        return (stamp, rank, self.event_time or never)
 
     @property
     def event_time(self) -> datetime | None:
@@ -48,7 +60,7 @@ class Record:
     """A source record reduced to the versions the rules need."""
 
     key: str
-    current: Version  # newest by event time
+    current: Version  # newest by freshness
     latest: Version  # newest by export date
     versions: tuple[Version, ...]  # accepted versions, oldest first
     disputed: tuple[tuple[Version, Version], ...] = ()  # (before, after) that look like two people
